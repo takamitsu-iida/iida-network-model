@@ -12,6 +12,7 @@ Checks:
 """
 
 from __future__ import annotations
+import argparse
 import ipaddress
 import re
 import sys
@@ -605,13 +606,19 @@ def validate_file(path: Path) -> tuple[int, int]:
 
 
 def main() -> None:
-    targets = [
-        Path("examples/sample_topology_small.yaml"),
-        Path("examples/sample_topology_medium.yaml"),
-        Path("examples/sample_topology_large.yaml"),
-    ]
+    parser = argparse.ArgumentParser(
+        description="Validate YAML topology files against iida-network-model YANG schema.",
+        epilog="Example: validate_yang.py examples/sample_topology_small.yaml",
+    )
+    parser.add_argument("files", nargs="*", metavar="FILE", type=Path,
+                        help="YAML topology file(s) to validate")
+    args = parser.parse_args()
+    if not args.files:
+        parser.print_help()
+        sys.exit(0)
+
     total_errors = total_warnings = 0
-    for f in targets:
+    for f in args.files:
         if not f.exists():
             print(f"\n[SKIP] {f} not found")
             continue
