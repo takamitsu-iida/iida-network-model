@@ -1,0 +1,157 @@
+module iida-network-maintenance {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-maintenance";
+  prefix "nmaint";
+
+  import ietf-yang-types {
+    prefix "yang";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "Data model for network maintenance work plans.
+     Defines maintenance windows and the devices expected to generate syslog
+     events during planned work so that the syslog correlation engine can
+     automatically suppress or close incidents that arise from intentional
+     maintenance activity.
+
+     Maintenance plan YAML files conforming to this module are stored under
+     configs/maintenance/ and watched at runtime for hot-reload.";
+
+  revision "2026-08-24" {
+    description "Initial version.";
+  }
+
+  // ===========================================================================
+  // Top-level container
+  // ===========================================================================
+  container maintenance-plans {
+    description "Collection of network maintenance work plans.";
+
+    list plan {
+      key "plan-id";
+      description "A single maintenance work plan (change request).";
+
+      leaf plan-id {
+        type string {
+          pattern 'CHG-[0-9]{4}-[0-9]+';
+          length "1..32";
+        }
+        description "Unique change identifier (e.g., CHG-2026-0001).";
+      }
+
+      leaf title {
+        type string { length "1..256"; }
+        mandatory true;
+        description "Short title describing the maintenance work.";
+      }
+
+      leaf description {
+        type string;
+        description "Detailed description of what will be performed during the window.";
+      }
+
+      leaf scheduled-start {
+        type yang:date-and-time;
+        mandatory true;
+        description "Planned start time of the maintenance window (RFC 3339).";
+      }
+
+      leaf scheduled-end {
+        type yang:date-and-time;
+        mandatory true;
+        description "Planned end time of the maintenance window (RFC 3339).";
+      }
+
+      leaf status {
+        type enumeration {
+          enum "planned"     { description "Scheduled but not yet started."; }
+          enum "in-progress" { description "Maintenance is currently active."; }
+          enum "completed"   { description "Maintenance finished successfully."; }
+          enum "cancelled"   { description "Maintenance was cancelled before execution."; }
+        }
+        default "planned";
+        description "Lifecycle status of this maintenance plan.";
+      }
+
+      leaf created-by {
+        type string { length "1..128"; }
+        description "Name or ID of the operator who created this plan.";
+      }
+
+      leaf risk-level {
+        type enumeration {
+          enum "low"    { description "Minimal or no service impact expected."; }
+          enum "medium" { description "Partial or brief service interruption possible."; }
+          enum "high"   { description "Significant service interruption expected."; }
+        }
+        default "medium";
+        description "Estimated impact level of this maintenance.";
+      }
+
+      // -----------------------------------------------------------------------
+      // Affected devices — drives automatic incident suppression
+      // -----------------------------------------------------------------------
+      list affected-device {
+        key "device-id";
+        min-elements 1;
+        description
+          "Devices expected to emit syslog events during this maintenance.
+           Incidents sourced from these devices within the scheduled window
+           are automatically closed by the correlation engine.";
+
+        leaf device-id {
+          type string {
+            pattern '[a-zA-Z0-9_-]+';
+            length "1..64";
+          }
+          description
+            "Device identifier matching physical-layer/device/device-id
+             in iida-network-model.";
+        }
+
+        leaf scope {
+          type enumeration {
+            enum "device-only" {
+              description
+                "Suppress events from this device only.";
+            }
+            enum "including-links" {
+              description
+                "Suppress events from this device and its directly
+                 connected neighbour links (link-flap expected).";
+            }
+            enum "including-downstream" {
+              description
+                "Suppress events from this device and all devices
+                 reachable through it in the topology graph
+                 (e.g., spine failure cascades to leaves).";
+            }
+          }
+          default "device-only";
+          description "Breadth of automatic suppression for this entry.";
+        }
+
+        leaf note {
+          type string;
+          description "Free-form note describing what is specifically being changed on this device.";
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Optional fine-grained syslog filter
+      // -----------------------------------------------------------------------
+      leaf-list expected-syslog-pattern {
+        type string { length "1..256"; }
+        description
+          "Optional list of Python-compatible regex patterns matched against
+           the syslog message field of incoming events.
+           When present, only messages matching at least one pattern are
+           suppressed; non-matching messages still generate incidents.
+           When absent, all syslog events from affected-device entries
+           within the window are suppressed regardless of content.";
+      }
+    }
+  }
+}
