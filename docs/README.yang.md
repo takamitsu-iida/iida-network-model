@@ -458,3 +458,297 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
 | 19 | `circuit-id` | [ ] | physical-connection | WAN リンクの通信事業者回線番号。 |
 | 20 | `connection-type` | [ ] | physical-connection | direct/patch-panel/cross-connect/wan など接続経路種別。 |
 | 21 | `tx-power-dbm` / `rx-power-dbm` | [ ] | physical-connection | 光リンクの設計値・疎通確認用の光学特性。 |
+
+<br><br>
+
+---
+
+<br><br>
+
+# iida-network-maintenance YANG モデル解説
+
+topology-syslogのために作成したYANGモデルです。
+
+topology-syslogでは、受信したSYSLOGメッセージが作業計画に則って受信することが期待されるものであれば、インシデントを自動クローズします。
+
+<br>
+
+## 概要
+
+`iida-network-maintenance.yang` は、ネットワーク保守作業の**変更申請（Change Request）**を YANG 1.1 で表現するデータモデルです。
+メンテナンス時間帯・対象機器・期待される SYSLOG パターンを定義し、`topology-syslog` の相関エンジンが計画的な作業に起因するインシデントを**自動クローズ**する際の判定根拠として使用します。
+
+- **Namespace**: `urn:iida:params:xml:ns:yang:iida-network-maintenance`
+- **Prefix**: `nmaint`
+- **YANG バージョン**: 1.1
+- **検証コマンド**: `python3 -m pyang --strict -p yang yang/iida-network-maintenance.yang`
+
+### 依存モジュール
+
+| モジュール | prefix | 用途 |
+|---|---|---|
+| `ietf-yang-types` | `yang` | `date-and-time`（スケジュール時刻の型） |
+
+---
+
+## モジュール構造
+
+```
+module: iida-network-maintenance
+  +--rw maintenance-plans
+     +--rw plan* [plan-id]
+        +--rw plan-id                    string
+        +--rw title                      string
+        +--rw description?               string
+        +--rw scheduled-start            yang:date-and-time
+        +--rw scheduled-end              yang:date-and-time
+        +--rw status?                    enumeration
+        +--rw created-by?                string
+        +--rw risk-level?                enumeration
+        +--rw affected-device* [device-id]
+        |  +--rw device-id    string
+        |  +--rw scope?       enumeration
+        |  +--rw note?        string
+        +--rw expected-syslog-pattern*   string
+```
+
+---
+
+## 主要リーフの説明
+
+### `plan`（キー: `plan-id`）
+
+1 ファイルに複数の計画を記述できます。1 ファイル = 1 変更申請として管理することを推奨します。
+
+| リーフ | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `plan-id` | `string` (パターン `CHG-[0-9]{4}-[0-9]+`) | ✓ | 変更申請 ID（例: `CHG-2026-0001`） |
+| `title` | `string` | ✓ | 作業の概要タイトル |
+| `description` | `string` | — | 手順・影響範囲などの詳細説明 |
+| `scheduled-start` | `yang:date-and-time` | ✓ | 作業開始予定時刻（RFC 3339、タイムゾーン付き） |
+| `scheduled-end` | `yang:date-and-time` | ✓ | 作業終了予定時刻（RFC 3339、タイムゾーン付き） |
+| `status` | `enumeration` | — | ライフサイクル状態（後述）。デフォルト: `planned` |
+| `created-by` | `string` | — | 作成者の名前または ID |
+| `risk-level` | `enumeration` | — | 影響度（`low` / `medium` / `high`）。デフォルト: `medium` |
+
+#### `status` の値
+
+| 値 | 意味 |
+|---|---|
+| `planned` | 計画済み・未着手（デフォルト） |
+| `in-progress` | 作業中 |
+| `completed` | 正常完了 |
+| `cancelled` | 実施取消 |
+
+> **自動抑制が有効な状態**: `planned` および `in-progress` のみ。`completed` / `cancelled` の計画は抑制対象外です。
+
+### `affected-device`（キー: `device-id`）
+
+計画時間帯に SYSLOG を発出すると予想される機器を列挙します。
+`device-id` は `iida-network-model` の `physical-layer/device/device-id` と一致させてください。
+
+| リーフ | 型 | 説明 |
+|---|---|---|
+| `device-id` | `string` | 機器識別子（`yang_topology.yaml` の `device-id` と一致させる） |
+| `scope` | `enumeration` | 抑制範囲（後述）。デフォルト: `device-only` |
+| `note` | `string` | この機器に対して行う具体的な作業の補足メモ |
+
+#### `scope` の値
+
+| 値 | 抑制対象 |
+|---|---|
+| `device-only` | この機器からのイベントのみ |
+| `including-links` | この機器 ＋ 直接隣接ノード（リンクフラップが隣接装置にも波及する場合） |
+| `including-downstream` | この機器 ＋ トポロジーグラフ上の全下流ノード（Spine 停止で Leaf が連鎖する場合） |
+
+### `expected-syslog-pattern`
+
+Python 互換の正規表現パターンを複数列挙できます（`leaf-list`）。
+
+| 設定 | 動作 |
+|---|---|
+| **省略**（未設定） | `affected-device` に列挙した機器からの**すべての** SYSLOG を抑制 |
+| **1 件以上指定** | `primary_event` がいずれかのパターンに**一致するものだけ**抑制。それ以外（例: CPU 警告）は通常どおりインシデント生成 |
+
+---
+
+## pyang ツリー出力
+
+```bash
+python3 -m pyang -f tree -p yang yang/iida-network-maintenance.yang
+```
+
+---
+
+## 使い方の例
+
+メンテナンス計画は `configs/maintenance/` ディレクトリに YAML ファイルとして配置します。
+`MAINTENANCE_DIR=configs/maintenance` を設定すると、`topology-syslog` が起動時および変更検知時に自動ロードします。
+
+### 例 1 — Spine ファームウェアアップグレード（`expected-syslog-pattern` 省略）
+
+Spine1 のリロードに伴うすべての SYSLOG を抑制します。
+`scope: including-links` により Spine1 本体だけでなく、直接リンクを持つ Leaf 側のイベントも抑制対象に含めています。
+
+```yaml
+# configs/maintenance/CHG-2026-0001.yaml
+maintenance-plans:
+  plan:
+    - plan-id: "CHG-2026-0001"
+      title: "Spine1 IOS-XE ファームウェアアップグレード"
+      description: |
+        Spine1 のファームウェアを 17.09.04 → 17.12.02 へアップグレードする。
+        install activate によりリロードが発生し、BGP セッションが一時断となる。
+      scheduled-start: "2026-08-25T02:00:00+09:00"
+      scheduled-end:   "2026-08-25T04:00:00+09:00"
+      status: planned
+      created-by: "iida"
+      risk-level: high
+
+      affected-device:
+        - device-id: "Spine1"
+          scope: including-links      # Spine1 + 直接隣接リンクを抑制
+          note: "install activate でリロード発生。"
+        - device-id: "Leaf1"
+          scope: device-only
+          note: "Spine1 向け eBGP セッション断 (ADJCHG) が発生する。"
+        - device-id: "Leaf2"
+          scope: device-only
+        - device-id: "Leaf3"
+          scope: device-only
+
+      # expected-syslog-pattern 省略 → 上記機器からのすべての syslog を抑制
+```
+
+**自動クローズの判定フロー:**
+
+```
+t=02:30 (作業中)
+  Spine1 → "%LINK-3-UPDOWN: Interface GE0/0 down"
+  Leaf1  → "%BGP-5-ADJCHG: neighbor 10.0.0.1 Down"
+
+  MaintenanceChecker.find_active_plan(incident) の判定:
+    ✓ scheduled-start(02:00) ≤ now(02:30) ≤ scheduled-end(04:00)
+    ✓ status = planned（有効な状態）
+    ✓ root_cause_node "Spine1" が affected-device に含まれる
+    ✓ expected-syslog-pattern 未指定 → パターン照合スキップ
+
+  → incident.status = "CLOSED" / incident.maintenance_plan_id = "CHG-2026-0001"
+```
+
+---
+
+### 例 2 — 光トランシーバー交換（`expected-syslog-pattern` 指定）
+
+CPU 警告など**無関係な SYSLOG はインシデントとして残し**、リンク系イベントのみ抑制します。
+
+```yaml
+# configs/maintenance/CHG-2026-0002.yaml
+maintenance-plans:
+  plan:
+    - plan-id: "CHG-2026-0002"
+      title: "Leaf2 光トランシーバー交換 (GigabitEthernet0/1)"
+      description: |
+        Leaf2 の GigabitEthernet0/1 (Spine1 向け上流リンク) の SFP+ を交換する。
+        交換手順でリンクダウン/アップが数回発生するが、Spine2 経由で迂回するためサービス影響なし。
+      scheduled-start: "2026-08-26T10:00:00+09:00"
+      scheduled-end:   "2026-08-26T11:00:00+09:00"
+      status: planned
+      created-by: "iida"
+      risk-level: low
+
+      affected-device:
+        - device-id: "Leaf2"
+          scope: device-only
+          note: "GigabitEthernet0/1 の SFP+ 交換。インタフェースの up/down が数回発生する。"
+        - device-id: "Spine1"
+          scope: device-only
+          note: "Leaf2 向けリンクダウン検知が発生する。"
+
+      # リンク系のイベントのみ抑制。CPU/メモリ警告などは通常どおりインシデントになる
+      expected-syslog-pattern:
+        - '%LINEPROTO-5-UPDOWN'
+        - '%LINK-3-UPDOWN'
+        - '%BGP-5-ADJCHG'
+        - 'Interface GigabitEthernet0/1.*changed state'
+```
+
+**パターン照合の効果:**
+
+| 受信 SYSLOG | パターン一致 | 結果 |
+|---|---|---|
+| `%LINK-3-UPDOWN: Interface GE0/1 down` | ✓ `%LINK-3-UPDOWN` | `CLOSED`（抑制） |
+| `%BGP-5-ADJCHG: neighbor 10.0.0.12 Down` | ✓ `%BGP-5-ADJCHG` | `CLOSED`（抑制） |
+| `%SYS-3-CPUHOG: task ran too long` | ✗ 一致なし | `OPEN`（インシデント生成） |
+
+---
+
+### 例 3 — 1 ファイルに複数計画を定義
+
+1 つの YAML ファイルに複数の `plan` エントリを列挙できます。
+
+```yaml
+maintenance-plans:
+  plan:
+    - plan-id: "CHG-2026-0003"
+      title: "深夜定期メンテナンス — Spine1 ACL 更新"
+      scheduled-start: "2026-08-27T01:00:00+09:00"
+      scheduled-end:   "2026-08-27T02:00:00+09:00"
+      status: planned
+      risk-level: low
+      affected-device:
+        - device-id: "Spine1"
+          scope: device-only
+      expected-syslog-pattern:
+        - '%SYS-5-CONFIG_I'
+        - '%SEC-6-IPACCESSLOGP'
+
+    - plan-id: "CHG-2026-0004"
+      title: "深夜定期メンテナンス — Spine2 ACL 更新"
+      scheduled-start: "2026-08-27T02:00:00+09:00"
+      scheduled-end:   "2026-08-27T03:00:00+09:00"
+      status: planned
+      risk-level: low
+      affected-device:
+        - device-id: "Spine2"
+          scope: device-only
+      expected-syslog-pattern:
+        - '%SYS-5-CONFIG_I'
+        - '%SEC-6-IPACCESSLOGP'
+```
+
+---
+
+## ホットリロード
+
+`MaintenanceChecker` はファイルの `mtime` を監視しており、変更を検知した次のタイムウィンドウのフラッシュ時に自動で再読み込みします。**サーバーを再起動せずに計画の追加・修正が即時反映**されます。
+
+```bash
+# 作業開始時に status を更新する（サーバー再起動不要）
+sed -i 's/status: planned/status: in-progress/' configs/maintenance/CHG-2026-0001.yaml
+
+# 作業完了後
+sed -i 's/status: in-progress/status: completed/' configs/maintenance/CHG-2026-0001.yaml
+```
+
+---
+
+## ファイル取り込みモード（`-i`）との組み合わせ
+
+過去ログを分析する場合も、インシデントのタイムスタンプをもとにメンテナンス計画が適用されます。
+
+```bash
+MAINTENANCE_DIR=configs/maintenance \
+TOPOLOGY_PATH=configs/clos/yang_topology.yaml \
+topology-syslog -i /var/log/network-syslog.txt
+```
+
+`window_at`（ウィンドウ内の最小タイムスタンプ）を基準に `find_active_plan` を呼び出すため、**過去ログを再解析しても当時のメンテナンス計画が正しく適用**されます。
+
+---
+
+## リビジョン履歴
+
+| リビジョン | 主な変更内容 |
+|---|---|
+| 2026-08-24 | 初版 |
