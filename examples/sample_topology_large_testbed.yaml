@@ -1,0 +1,2250 @@
+testbed:
+  name: sample_topology_large
+  credentials:
+    default:
+      username: admin
+      password: admin
+devices:
+  inet-rtr-01:
+    alias: inet-rtr-01
+    type: router
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.1
+        port: 22
+  inet-rtr-02:
+    alias: inet-rtr-02
+    type: router
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.2
+        port: 22
+  fw-01:
+    alias: fw-01
+    type: firewall
+    os: asa
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.11
+        port: 22
+  fw-02:
+    alias: fw-02
+    type: firewall
+    os: asa
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.12
+        port: 22
+  spine-01:
+    alias: spine-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.1.1
+        port: 22
+  spine-02:
+    alias: spine-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.1.2
+        port: 22
+  spine-03:
+    alias: spine-03
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.1.3
+        port: 22
+  spine-04:
+    alias: spine-04
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.1.4
+        port: 22
+  leaf-01:
+    alias: leaf-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.1
+        port: 22
+  leaf-02:
+    alias: leaf-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.2
+        port: 22
+  leaf-03:
+    alias: leaf-03
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.3
+        port: 22
+  leaf-04:
+    alias: leaf-04
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.4
+        port: 22
+  leaf-05:
+    alias: leaf-05
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.5
+        port: 22
+  leaf-06:
+    alias: leaf-06
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.6
+        port: 22
+  leaf-07:
+    alias: leaf-07
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.7
+        port: 22
+  leaf-08:
+    alias: leaf-08
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.2.8
+        port: 22
+  srv-p1-web-01:
+    alias: srv-p1-web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.1.11
+        port: 22
+  srv-p1-app-01:
+    alias: srv-p1-app-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.1.12
+        port: 22
+  srv-p1-db-01:
+    alias: srv-p1-db-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.1.13
+        port: 22
+  srv-p1-cache-01:
+    alias: srv-p1-cache-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.1.14
+        port: 22
+  srv-p2-web-01:
+    alias: srv-p2-web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.2.11
+        port: 22
+  srv-p2-app-01:
+    alias: srv-p2-app-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.2.12
+        port: 22
+  srv-p2-db-01:
+    alias: srv-p2-db-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.2.13
+        port: 22
+  srv-p2-cache-01:
+    alias: srv-p2-cache-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.2.14
+        port: 22
+  srv-p3-web-01:
+    alias: srv-p3-web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.3.11
+        port: 22
+  srv-p3-app-01:
+    alias: srv-p3-app-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.3.12
+        port: 22
+  srv-p3-db-01:
+    alias: srv-p3-db-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.3.13
+        port: 22
+  srv-p3-cache-01:
+    alias: srv-p3-cache-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.3.14
+        port: 22
+  srv-p4-web-01:
+    alias: srv-p4-web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.4.11
+        port: 22
+  srv-p4-app-01:
+    alias: srv-p4-app-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.4.12
+        port: 22
+  srv-p4-db-01:
+    alias: srv-p4-db-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.4.13
+        port: 22
+  srv-p4-cache-01:
+    alias: srv-p4-cache-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.20.4.14
+        port: 22
+  dmz-sw-01:
+    alias: dmz-sw-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.0.154
+        port: 22
+  dmz-sw-02:
+    alias: dmz-sw-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.0.158
+        port: 22
+  dmz-web-01:
+    alias: dmz-web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.30.0.11
+        port: 22
+  dmz-mail-01:
+    alias: dmz-mail-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.30.0.12
+        port: 22
+  dmz-dns-01:
+    alias: dmz-dns-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.30.0.13
+        port: 22
+  dmz-proxy-01:
+    alias: dmz-proxy-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.30.0.14
+        port: 22
+  bldga-dist-01:
+    alias: bldga-dist-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.3.1
+        port: 22
+  bldga-acc-01:
+    alias: bldga-acc-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldga-f1-pc-01:
+    alias: bldga-f1-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.1.11
+        port: 22
+  bldga-f1-pc-02:
+    alias: bldga-f1-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.1.12
+        port: 22
+  bldga-acc-02:
+    alias: bldga-acc-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldga-f2-pc-01:
+    alias: bldga-f2-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.2.11
+        port: 22
+  bldga-f2-pc-02:
+    alias: bldga-f2-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.2.12
+        port: 22
+  bldga-acc-03:
+    alias: bldga-acc-03
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldga-f3-pc-01:
+    alias: bldga-f3-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.3.11
+        port: 22
+  bldga-f3-pc-02:
+    alias: bldga-f3-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.41.3.12
+        port: 22
+  bldgb-dist-01:
+    alias: bldgb-dist-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.3.2
+        port: 22
+  bldgb-acc-01:
+    alias: bldgb-acc-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgb-f1-pc-01:
+    alias: bldgb-f1-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.1.11
+        port: 22
+  bldgb-f1-pc-02:
+    alias: bldgb-f1-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.1.12
+        port: 22
+  bldgb-acc-02:
+    alias: bldgb-acc-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgb-f2-pc-01:
+    alias: bldgb-f2-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.2.11
+        port: 22
+  bldgb-f2-pc-02:
+    alias: bldgb-f2-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.2.12
+        port: 22
+  bldgb-acc-03:
+    alias: bldgb-acc-03
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgb-f3-pc-01:
+    alias: bldgb-f3-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.3.11
+        port: 22
+  bldgb-f3-pc-02:
+    alias: bldgb-f3-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.42.3.12
+        port: 22
+  bldgc-dist-01:
+    alias: bldgc-dist-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.3.3
+        port: 22
+  bldgc-acc-01:
+    alias: bldgc-acc-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgc-f1-pc-01:
+    alias: bldgc-f1-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.1.11
+        port: 22
+  bldgc-f1-pc-02:
+    alias: bldgc-f1-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.1.12
+        port: 22
+  bldgc-acc-02:
+    alias: bldgc-acc-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgc-f2-pc-01:
+    alias: bldgc-f2-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.2.11
+        port: 22
+  bldgc-f2-pc-02:
+    alias: bldgc-f2-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.2.12
+        port: 22
+  bldgc-acc-03:
+    alias: bldgc-acc-03
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  bldgc-f3-pc-01:
+    alias: bldgc-f3-pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.3.11
+        port: 22
+  bldgc-f3-pc-02:
+    alias: bldgc-f3-pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.43.3.12
+        port: 22
+  mgmt-sw-01:
+    alias: mgmt-sw-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.4.1
+        port: 22
+  mgmt-nms-01:
+    alias: mgmt-nms-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.50.0.11
+        port: 22
+  mgmt-syslog-01:
+    alias: mgmt-syslog-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.50.0.12
+        port: 22
+  mgmt-backup-01:
+    alias: mgmt-backup-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.50.0.13
+        port: 22
+  mgmt-radius-01:
+    alias: mgmt-radius-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.50.0.14
+        port: 22
+topology:
+  inet-rtr-01:
+    interfaces:
+      GigabitEthernet0/0:
+        alias: inet-rtr-01_GigabitEthernet0/0
+        type: ethernet
+        ipv4: 203.0.113.1/30
+      Ethernet1/1:
+        alias: inet-rtr-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.1/30
+        link: inet-rtr-01__inet-rtr-02
+      Ethernet1/2:
+        alias: inet-rtr-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.9/30
+        link: inet-rtr-01__fw-01
+  inet-rtr-02:
+    interfaces:
+      GigabitEthernet0/0:
+        alias: inet-rtr-02_GigabitEthernet0/0
+        type: ethernet
+        ipv4: 203.0.113.2/30
+      Ethernet1/1:
+        alias: inet-rtr-02_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.2/30
+        link: inet-rtr-01__inet-rtr-02
+      Ethernet1/2:
+        alias: inet-rtr-02_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.13/30
+        link: inet-rtr-02__fw-02
+  fw-01:
+    interfaces:
+      Ethernet1/1:
+        alias: fw-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.5/30
+        link: fw-01__fw-02
+      Ethernet1/2:
+        alias: fw-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.10/30
+        link: inet-rtr-01__fw-01
+      Ethernet1/3:
+        alias: fw-01_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.17/30
+        link: fw-01__spine-01
+      Ethernet1/4:
+        alias: fw-01_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.153/30
+        link: fw-01__dmz-sw-01
+  fw-02:
+    interfaces:
+      Ethernet1/1:
+        alias: fw-02_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.6/30
+        link: fw-01__fw-02
+      Ethernet1/2:
+        alias: fw-02_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.14/30
+        link: inet-rtr-02__fw-02
+      Ethernet1/3:
+        alias: fw-02_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.21/30
+        link: fw-02__spine-02
+      Ethernet1/4:
+        alias: fw-02_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.157/30
+        link: fw-02__dmz-sw-02
+  spine-01:
+    interfaces:
+      Ethernet1/1:
+        alias: spine-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.18/30
+        link: fw-01__spine-01
+      Ethernet1/2:
+        alias: spine-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.26/30
+        link: leaf-01__spine-01
+      Ethernet1/3:
+        alias: spine-01_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.42/30
+        link: leaf-02__spine-01
+      Ethernet1/4:
+        alias: spine-01_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.58/30
+        link: leaf-03__spine-01
+      Ethernet1/5:
+        alias: spine-01_Ethernet1/5
+        type: ethernet
+        ipv4: 10.1.0.74/30
+        link: leaf-04__spine-01
+      Ethernet1/6:
+        alias: spine-01_Ethernet1/6
+        type: ethernet
+        ipv4: 10.1.0.90/30
+        link: leaf-05__spine-01
+      Ethernet1/7:
+        alias: spine-01_Ethernet1/7
+        type: ethernet
+        ipv4: 10.1.0.106/30
+        link: leaf-06__spine-01
+      Ethernet1/8:
+        alias: spine-01_Ethernet1/8
+        type: ethernet
+        ipv4: 10.1.0.122/30
+        link: leaf-07__spine-01
+      Ethernet1/9:
+        alias: spine-01_Ethernet1/9
+        type: ethernet
+        ipv4: 10.1.0.138/30
+        link: leaf-08__spine-01
+      Ethernet1/10:
+        alias: spine-01_Ethernet1/10
+        type: ethernet
+        ipv4: 10.1.0.162/30
+        link: bldga-dist-01__spine-01
+      Ethernet1/11:
+        alias: spine-01_Ethernet1/11
+        type: ethernet
+        ipv4: 10.1.0.170/30
+        link: bldgb-dist-01__spine-01
+      Ethernet1/12:
+        alias: spine-01_Ethernet1/12
+        type: ethernet
+        ipv4: 10.1.0.178/30
+        link: bldgc-dist-01__spine-01
+  spine-02:
+    interfaces:
+      Ethernet1/1:
+        alias: spine-02_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.22/30
+        link: fw-02__spine-02
+      Ethernet1/2:
+        alias: spine-02_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.30/30
+        link: leaf-01__spine-02
+      Ethernet1/3:
+        alias: spine-02_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.46/30
+        link: leaf-02__spine-02
+      Ethernet1/4:
+        alias: spine-02_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.62/30
+        link: leaf-03__spine-02
+      Ethernet1/5:
+        alias: spine-02_Ethernet1/5
+        type: ethernet
+        ipv4: 10.1.0.78/30
+        link: leaf-04__spine-02
+      Ethernet1/6:
+        alias: spine-02_Ethernet1/6
+        type: ethernet
+        ipv4: 10.1.0.94/30
+        link: leaf-05__spine-02
+      Ethernet1/7:
+        alias: spine-02_Ethernet1/7
+        type: ethernet
+        ipv4: 10.1.0.110/30
+        link: leaf-06__spine-02
+      Ethernet1/8:
+        alias: spine-02_Ethernet1/8
+        type: ethernet
+        ipv4: 10.1.0.126/30
+        link: leaf-07__spine-02
+      Ethernet1/9:
+        alias: spine-02_Ethernet1/9
+        type: ethernet
+        ipv4: 10.1.0.142/30
+        link: leaf-08__spine-02
+      Ethernet1/10:
+        alias: spine-02_Ethernet1/10
+        type: ethernet
+        ipv4: 10.1.0.166/30
+        link: bldga-dist-01__spine-02
+      Ethernet1/11:
+        alias: spine-02_Ethernet1/11
+        type: ethernet
+        ipv4: 10.1.0.174/30
+        link: bldgb-dist-01__spine-02
+      Ethernet1/12:
+        alias: spine-02_Ethernet1/12
+        type: ethernet
+        ipv4: 10.1.0.182/30
+        link: bldgc-dist-01__spine-02
+  spine-03:
+    interfaces:
+      Ethernet1/1:
+        alias: spine-03_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.34/30
+        link: leaf-01__spine-03
+      Ethernet1/2:
+        alias: spine-03_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.50/30
+        link: leaf-02__spine-03
+      Ethernet1/3:
+        alias: spine-03_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.66/30
+        link: leaf-03__spine-03
+      Ethernet1/4:
+        alias: spine-03_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.82/30
+        link: leaf-04__spine-03
+      Ethernet1/5:
+        alias: spine-03_Ethernet1/5
+        type: ethernet
+        ipv4: 10.1.0.98/30
+        link: leaf-05__spine-03
+      Ethernet1/6:
+        alias: spine-03_Ethernet1/6
+        type: ethernet
+        ipv4: 10.1.0.114/30
+        link: leaf-06__spine-03
+      Ethernet1/7:
+        alias: spine-03_Ethernet1/7
+        type: ethernet
+        ipv4: 10.1.0.130/30
+        link: leaf-07__spine-03
+      Ethernet1/8:
+        alias: spine-03_Ethernet1/8
+        type: ethernet
+        ipv4: 10.1.0.146/30
+        link: leaf-08__spine-03
+      Ethernet1/9:
+        alias: spine-03_Ethernet1/9
+        type: ethernet
+        ipv4: 10.1.0.185/30
+        link: spine-03__mgmt-sw-01
+  spine-04:
+    interfaces:
+      Ethernet1/1:
+        alias: spine-04_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.38/30
+        link: leaf-01__spine-04
+      Ethernet1/2:
+        alias: spine-04_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.54/30
+        link: leaf-02__spine-04
+      Ethernet1/3:
+        alias: spine-04_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.70/30
+        link: leaf-03__spine-04
+      Ethernet1/4:
+        alias: spine-04_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.86/30
+        link: leaf-04__spine-04
+      Ethernet1/5:
+        alias: spine-04_Ethernet1/5
+        type: ethernet
+        ipv4: 10.1.0.102/30
+        link: leaf-05__spine-04
+      Ethernet1/6:
+        alias: spine-04_Ethernet1/6
+        type: ethernet
+        ipv4: 10.1.0.118/30
+        link: leaf-06__spine-04
+      Ethernet1/7:
+        alias: spine-04_Ethernet1/7
+        type: ethernet
+        ipv4: 10.1.0.134/30
+        link: leaf-07__spine-04
+      Ethernet1/8:
+        alias: spine-04_Ethernet1/8
+        type: ethernet
+        ipv4: 10.1.0.150/30
+        link: leaf-08__spine-04
+  leaf-01:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.25/30
+        link: leaf-01__spine-01
+      Ethernet1/2:
+        alias: leaf-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.29/30
+        link: leaf-01__spine-02
+      Ethernet1/3:
+        alias: leaf-01_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.33/30
+        link: leaf-01__spine-03
+      Ethernet1/4:
+        alias: leaf-01_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.37/30
+        link: leaf-01__spine-04
+      Ethernet1/5:
+        alias: leaf-01_Ethernet1/5
+        type: ethernet
+        link: leaf-01__srv-p1-web-01
+      Ethernet1/6:
+        alias: leaf-01_Ethernet1/6
+        type: ethernet
+        link: leaf-01__srv-p1-app-01
+      Ethernet1/7:
+        alias: leaf-01_Ethernet1/7
+        type: ethernet
+        link: leaf-01__srv-p1-db-01
+      Ethernet1/8:
+        alias: leaf-01_Ethernet1/8
+        type: ethernet
+        link: leaf-01__srv-p1-cache-01
+  leaf-02:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-02_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.41/30
+        link: leaf-02__spine-01
+      Ethernet1/2:
+        alias: leaf-02_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.45/30
+        link: leaf-02__spine-02
+      Ethernet1/3:
+        alias: leaf-02_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.49/30
+        link: leaf-02__spine-03
+      Ethernet1/4:
+        alias: leaf-02_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.53/30
+        link: leaf-02__spine-04
+      Ethernet1/5:
+        alias: leaf-02_Ethernet1/5
+        type: ethernet
+        link: leaf-02__srv-p1-web-01
+      Ethernet1/6:
+        alias: leaf-02_Ethernet1/6
+        type: ethernet
+        link: leaf-02__srv-p1-app-01
+      Ethernet1/7:
+        alias: leaf-02_Ethernet1/7
+        type: ethernet
+        link: leaf-02__srv-p1-db-01
+      Ethernet1/8:
+        alias: leaf-02_Ethernet1/8
+        type: ethernet
+        link: leaf-02__srv-p1-cache-01
+  leaf-03:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-03_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.57/30
+        link: leaf-03__spine-01
+      Ethernet1/2:
+        alias: leaf-03_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.61/30
+        link: leaf-03__spine-02
+      Ethernet1/3:
+        alias: leaf-03_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.65/30
+        link: leaf-03__spine-03
+      Ethernet1/4:
+        alias: leaf-03_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.69/30
+        link: leaf-03__spine-04
+      Ethernet1/5:
+        alias: leaf-03_Ethernet1/5
+        type: ethernet
+        link: leaf-03__srv-p2-web-01
+      Ethernet1/6:
+        alias: leaf-03_Ethernet1/6
+        type: ethernet
+        link: leaf-03__srv-p2-app-01
+      Ethernet1/7:
+        alias: leaf-03_Ethernet1/7
+        type: ethernet
+        link: leaf-03__srv-p2-db-01
+      Ethernet1/8:
+        alias: leaf-03_Ethernet1/8
+        type: ethernet
+        link: leaf-03__srv-p2-cache-01
+  leaf-04:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-04_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.73/30
+        link: leaf-04__spine-01
+      Ethernet1/2:
+        alias: leaf-04_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.77/30
+        link: leaf-04__spine-02
+      Ethernet1/3:
+        alias: leaf-04_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.81/30
+        link: leaf-04__spine-03
+      Ethernet1/4:
+        alias: leaf-04_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.85/30
+        link: leaf-04__spine-04
+      Ethernet1/5:
+        alias: leaf-04_Ethernet1/5
+        type: ethernet
+        link: leaf-04__srv-p2-web-01
+      Ethernet1/6:
+        alias: leaf-04_Ethernet1/6
+        type: ethernet
+        link: leaf-04__srv-p2-app-01
+      Ethernet1/7:
+        alias: leaf-04_Ethernet1/7
+        type: ethernet
+        link: leaf-04__srv-p2-db-01
+      Ethernet1/8:
+        alias: leaf-04_Ethernet1/8
+        type: ethernet
+        link: leaf-04__srv-p2-cache-01
+  leaf-05:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-05_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.89/30
+        link: leaf-05__spine-01
+      Ethernet1/2:
+        alias: leaf-05_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.93/30
+        link: leaf-05__spine-02
+      Ethernet1/3:
+        alias: leaf-05_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.97/30
+        link: leaf-05__spine-03
+      Ethernet1/4:
+        alias: leaf-05_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.101/30
+        link: leaf-05__spine-04
+      Ethernet1/5:
+        alias: leaf-05_Ethernet1/5
+        type: ethernet
+        link: leaf-05__srv-p3-web-01
+      Ethernet1/6:
+        alias: leaf-05_Ethernet1/6
+        type: ethernet
+        link: leaf-05__srv-p3-app-01
+      Ethernet1/7:
+        alias: leaf-05_Ethernet1/7
+        type: ethernet
+        link: leaf-05__srv-p3-db-01
+      Ethernet1/8:
+        alias: leaf-05_Ethernet1/8
+        type: ethernet
+        link: leaf-05__srv-p3-cache-01
+  leaf-06:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-06_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.105/30
+        link: leaf-06__spine-01
+      Ethernet1/2:
+        alias: leaf-06_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.109/30
+        link: leaf-06__spine-02
+      Ethernet1/3:
+        alias: leaf-06_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.113/30
+        link: leaf-06__spine-03
+      Ethernet1/4:
+        alias: leaf-06_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.117/30
+        link: leaf-06__spine-04
+      Ethernet1/5:
+        alias: leaf-06_Ethernet1/5
+        type: ethernet
+        link: leaf-06__srv-p3-web-01
+      Ethernet1/6:
+        alias: leaf-06_Ethernet1/6
+        type: ethernet
+        link: leaf-06__srv-p3-app-01
+      Ethernet1/7:
+        alias: leaf-06_Ethernet1/7
+        type: ethernet
+        link: leaf-06__srv-p3-db-01
+      Ethernet1/8:
+        alias: leaf-06_Ethernet1/8
+        type: ethernet
+        link: leaf-06__srv-p3-cache-01
+  leaf-07:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-07_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.121/30
+        link: leaf-07__spine-01
+      Ethernet1/2:
+        alias: leaf-07_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.125/30
+        link: leaf-07__spine-02
+      Ethernet1/3:
+        alias: leaf-07_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.129/30
+        link: leaf-07__spine-03
+      Ethernet1/4:
+        alias: leaf-07_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.133/30
+        link: leaf-07__spine-04
+      Ethernet1/5:
+        alias: leaf-07_Ethernet1/5
+        type: ethernet
+        link: leaf-07__srv-p4-web-01
+      Ethernet1/6:
+        alias: leaf-07_Ethernet1/6
+        type: ethernet
+        link: leaf-07__srv-p4-app-01
+      Ethernet1/7:
+        alias: leaf-07_Ethernet1/7
+        type: ethernet
+        link: leaf-07__srv-p4-db-01
+      Ethernet1/8:
+        alias: leaf-07_Ethernet1/8
+        type: ethernet
+        link: leaf-07__srv-p4-cache-01
+  leaf-08:
+    interfaces:
+      Ethernet1/1:
+        alias: leaf-08_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.137/30
+        link: leaf-08__spine-01
+      Ethernet1/2:
+        alias: leaf-08_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.141/30
+        link: leaf-08__spine-02
+      Ethernet1/3:
+        alias: leaf-08_Ethernet1/3
+        type: ethernet
+        ipv4: 10.1.0.145/30
+        link: leaf-08__spine-03
+      Ethernet1/4:
+        alias: leaf-08_Ethernet1/4
+        type: ethernet
+        ipv4: 10.1.0.149/30
+        link: leaf-08__spine-04
+      Ethernet1/5:
+        alias: leaf-08_Ethernet1/5
+        type: ethernet
+        link: leaf-08__srv-p4-web-01
+      Ethernet1/6:
+        alias: leaf-08_Ethernet1/6
+        type: ethernet
+        link: leaf-08__srv-p4-app-01
+      Ethernet1/7:
+        alias: leaf-08_Ethernet1/7
+        type: ethernet
+        link: leaf-08__srv-p4-db-01
+      Ethernet1/8:
+        alias: leaf-08_Ethernet1/8
+        type: ethernet
+        link: leaf-08__srv-p4-cache-01
+  srv-p1-web-01:
+    interfaces:
+      eth/1:
+        alias: srv-p1-web-01_eth/1
+        type: ethernet
+        ipv4: 10.20.1.11/24
+        link: leaf-01__srv-p1-web-01
+      eth/2:
+        alias: srv-p1-web-01_eth/2
+        type: ethernet
+        link: leaf-02__srv-p1-web-01
+  srv-p1-app-01:
+    interfaces:
+      eth/1:
+        alias: srv-p1-app-01_eth/1
+        type: ethernet
+        ipv4: 10.20.1.12/24
+        link: leaf-01__srv-p1-app-01
+      eth/2:
+        alias: srv-p1-app-01_eth/2
+        type: ethernet
+        link: leaf-02__srv-p1-app-01
+  srv-p1-db-01:
+    interfaces:
+      eth/1:
+        alias: srv-p1-db-01_eth/1
+        type: ethernet
+        ipv4: 10.20.1.13/24
+        link: leaf-01__srv-p1-db-01
+      eth/2:
+        alias: srv-p1-db-01_eth/2
+        type: ethernet
+        link: leaf-02__srv-p1-db-01
+  srv-p1-cache-01:
+    interfaces:
+      eth/1:
+        alias: srv-p1-cache-01_eth/1
+        type: ethernet
+        ipv4: 10.20.1.14/24
+        link: leaf-01__srv-p1-cache-01
+      eth/2:
+        alias: srv-p1-cache-01_eth/2
+        type: ethernet
+        link: leaf-02__srv-p1-cache-01
+  srv-p2-web-01:
+    interfaces:
+      eth/1:
+        alias: srv-p2-web-01_eth/1
+        type: ethernet
+        ipv4: 10.20.2.11/24
+        link: leaf-03__srv-p2-web-01
+      eth/2:
+        alias: srv-p2-web-01_eth/2
+        type: ethernet
+        link: leaf-04__srv-p2-web-01
+  srv-p2-app-01:
+    interfaces:
+      eth/1:
+        alias: srv-p2-app-01_eth/1
+        type: ethernet
+        ipv4: 10.20.2.12/24
+        link: leaf-03__srv-p2-app-01
+      eth/2:
+        alias: srv-p2-app-01_eth/2
+        type: ethernet
+        link: leaf-04__srv-p2-app-01
+  srv-p2-db-01:
+    interfaces:
+      eth/1:
+        alias: srv-p2-db-01_eth/1
+        type: ethernet
+        ipv4: 10.20.2.13/24
+        link: leaf-03__srv-p2-db-01
+      eth/2:
+        alias: srv-p2-db-01_eth/2
+        type: ethernet
+        link: leaf-04__srv-p2-db-01
+  srv-p2-cache-01:
+    interfaces:
+      eth/1:
+        alias: srv-p2-cache-01_eth/1
+        type: ethernet
+        ipv4: 10.20.2.14/24
+        link: leaf-03__srv-p2-cache-01
+      eth/2:
+        alias: srv-p2-cache-01_eth/2
+        type: ethernet
+        link: leaf-04__srv-p2-cache-01
+  srv-p3-web-01:
+    interfaces:
+      eth/1:
+        alias: srv-p3-web-01_eth/1
+        type: ethernet
+        ipv4: 10.20.3.11/24
+        link: leaf-05__srv-p3-web-01
+      eth/2:
+        alias: srv-p3-web-01_eth/2
+        type: ethernet
+        link: leaf-06__srv-p3-web-01
+  srv-p3-app-01:
+    interfaces:
+      eth/1:
+        alias: srv-p3-app-01_eth/1
+        type: ethernet
+        ipv4: 10.20.3.12/24
+        link: leaf-05__srv-p3-app-01
+      eth/2:
+        alias: srv-p3-app-01_eth/2
+        type: ethernet
+        link: leaf-06__srv-p3-app-01
+  srv-p3-db-01:
+    interfaces:
+      eth/1:
+        alias: srv-p3-db-01_eth/1
+        type: ethernet
+        ipv4: 10.20.3.13/24
+        link: leaf-05__srv-p3-db-01
+      eth/2:
+        alias: srv-p3-db-01_eth/2
+        type: ethernet
+        link: leaf-06__srv-p3-db-01
+  srv-p3-cache-01:
+    interfaces:
+      eth/1:
+        alias: srv-p3-cache-01_eth/1
+        type: ethernet
+        ipv4: 10.20.3.14/24
+        link: leaf-05__srv-p3-cache-01
+      eth/2:
+        alias: srv-p3-cache-01_eth/2
+        type: ethernet
+        link: leaf-06__srv-p3-cache-01
+  srv-p4-web-01:
+    interfaces:
+      eth/1:
+        alias: srv-p4-web-01_eth/1
+        type: ethernet
+        ipv4: 10.20.4.11/24
+        link: leaf-07__srv-p4-web-01
+      eth/2:
+        alias: srv-p4-web-01_eth/2
+        type: ethernet
+        link: leaf-08__srv-p4-web-01
+  srv-p4-app-01:
+    interfaces:
+      eth/1:
+        alias: srv-p4-app-01_eth/1
+        type: ethernet
+        ipv4: 10.20.4.12/24
+        link: leaf-07__srv-p4-app-01
+      eth/2:
+        alias: srv-p4-app-01_eth/2
+        type: ethernet
+        link: leaf-08__srv-p4-app-01
+  srv-p4-db-01:
+    interfaces:
+      eth/1:
+        alias: srv-p4-db-01_eth/1
+        type: ethernet
+        ipv4: 10.20.4.13/24
+        link: leaf-07__srv-p4-db-01
+      eth/2:
+        alias: srv-p4-db-01_eth/2
+        type: ethernet
+        link: leaf-08__srv-p4-db-01
+  srv-p4-cache-01:
+    interfaces:
+      eth/1:
+        alias: srv-p4-cache-01_eth/1
+        type: ethernet
+        ipv4: 10.20.4.14/24
+        link: leaf-07__srv-p4-cache-01
+      eth/2:
+        alias: srv-p4-cache-01_eth/2
+        type: ethernet
+        link: leaf-08__srv-p4-cache-01
+  dmz-sw-01:
+    interfaces:
+      Ethernet1/1:
+        alias: dmz-sw-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.154/30
+        link: fw-01__dmz-sw-01
+      Ethernet1/2:
+        alias: dmz-sw-01_Ethernet1/2
+        type: ethernet
+        link: dmz-sw-01__dmz-sw-02
+      Ethernet1/3:
+        alias: dmz-sw-01_Ethernet1/3
+        type: ethernet
+        link: dmz-sw-01__dmz-web-01
+      Ethernet1/4:
+        alias: dmz-sw-01_Ethernet1/4
+        type: ethernet
+        link: dmz-sw-01__dmz-dns-01
+  dmz-sw-02:
+    interfaces:
+      Ethernet1/1:
+        alias: dmz-sw-02_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.158/30
+        link: fw-02__dmz-sw-02
+      Ethernet1/2:
+        alias: dmz-sw-02_Ethernet1/2
+        type: ethernet
+        link: dmz-sw-01__dmz-sw-02
+      Ethernet1/3:
+        alias: dmz-sw-02_Ethernet1/3
+        type: ethernet
+        link: dmz-sw-02__dmz-mail-01
+      Ethernet1/4:
+        alias: dmz-sw-02_Ethernet1/4
+        type: ethernet
+        link: dmz-sw-02__dmz-proxy-01
+  dmz-web-01:
+    interfaces:
+      eth/1:
+        alias: dmz-web-01_eth/1
+        type: ethernet
+        ipv4: 10.30.0.11/24
+        link: dmz-sw-01__dmz-web-01
+  dmz-mail-01:
+    interfaces:
+      eth/1:
+        alias: dmz-mail-01_eth/1
+        type: ethernet
+        ipv4: 10.30.0.12/24
+        link: dmz-sw-02__dmz-mail-01
+  dmz-dns-01:
+    interfaces:
+      eth/1:
+        alias: dmz-dns-01_eth/1
+        type: ethernet
+        ipv4: 10.30.0.13/24
+        link: dmz-sw-01__dmz-dns-01
+  dmz-proxy-01:
+    interfaces:
+      eth/1:
+        alias: dmz-proxy-01_eth/1
+        type: ethernet
+        ipv4: 10.30.0.14/24
+        link: dmz-sw-02__dmz-proxy-01
+  bldga-dist-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldga-dist-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.161/30
+        link: bldga-dist-01__spine-01
+      Ethernet1/2:
+        alias: bldga-dist-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.165/30
+        link: bldga-dist-01__spine-02
+      Ethernet1/3:
+        alias: bldga-dist-01_Ethernet1/3
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-01
+      Ethernet1/4:
+        alias: bldga-dist-01_Ethernet1/4
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-02
+      Ethernet1/5:
+        alias: bldga-dist-01_Ethernet1/5
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-03
+  bldga-acc-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldga-acc-01_Ethernet1/1
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-01
+      Ethernet1/2:
+        alias: bldga-acc-01_Ethernet1/2
+        type: ethernet
+        link: bldga-acc-01__bldga-f1-pc-01
+      Ethernet1/3:
+        alias: bldga-acc-01_Ethernet1/3
+        type: ethernet
+        link: bldga-acc-01__bldga-f1-pc-02
+  bldga-f1-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldga-f1-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.41.1.11/24
+        link: bldga-acc-01__bldga-f1-pc-01
+  bldga-f1-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldga-f1-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.41.1.12/24
+        link: bldga-acc-01__bldga-f1-pc-02
+  bldga-acc-02:
+    interfaces:
+      Ethernet1/1:
+        alias: bldga-acc-02_Ethernet1/1
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-02
+      Ethernet1/2:
+        alias: bldga-acc-02_Ethernet1/2
+        type: ethernet
+        link: bldga-acc-02__bldga-f2-pc-01
+      Ethernet1/3:
+        alias: bldga-acc-02_Ethernet1/3
+        type: ethernet
+        link: bldga-acc-02__bldga-f2-pc-02
+  bldga-f2-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldga-f2-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.41.2.11/24
+        link: bldga-acc-02__bldga-f2-pc-01
+  bldga-f2-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldga-f2-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.41.2.12/24
+        link: bldga-acc-02__bldga-f2-pc-02
+  bldga-acc-03:
+    interfaces:
+      Ethernet1/1:
+        alias: bldga-acc-03_Ethernet1/1
+        type: ethernet
+        link: bldga-dist-01__bldga-acc-03
+      Ethernet1/2:
+        alias: bldga-acc-03_Ethernet1/2
+        type: ethernet
+        link: bldga-acc-03__bldga-f3-pc-01
+      Ethernet1/3:
+        alias: bldga-acc-03_Ethernet1/3
+        type: ethernet
+        link: bldga-acc-03__bldga-f3-pc-02
+  bldga-f3-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldga-f3-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.41.3.11/24
+        link: bldga-acc-03__bldga-f3-pc-01
+  bldga-f3-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldga-f3-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.41.3.12/24
+        link: bldga-acc-03__bldga-f3-pc-02
+  bldgb-dist-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgb-dist-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.169/30
+        link: bldgb-dist-01__spine-01
+      Ethernet1/2:
+        alias: bldgb-dist-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.173/30
+        link: bldgb-dist-01__spine-02
+      Ethernet1/3:
+        alias: bldgb-dist-01_Ethernet1/3
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-01
+      Ethernet1/4:
+        alias: bldgb-dist-01_Ethernet1/4
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-02
+      Ethernet1/5:
+        alias: bldgb-dist-01_Ethernet1/5
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-03
+  bldgb-acc-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgb-acc-01_Ethernet1/1
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-01
+      Ethernet1/2:
+        alias: bldgb-acc-01_Ethernet1/2
+        type: ethernet
+        link: bldgb-acc-01__bldgb-f1-pc-01
+      Ethernet1/3:
+        alias: bldgb-acc-01_Ethernet1/3
+        type: ethernet
+        link: bldgb-acc-01__bldgb-f1-pc-02
+  bldgb-f1-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgb-f1-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.42.1.11/24
+        link: bldgb-acc-01__bldgb-f1-pc-01
+  bldgb-f1-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgb-f1-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.42.1.12/24
+        link: bldgb-acc-01__bldgb-f1-pc-02
+  bldgb-acc-02:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgb-acc-02_Ethernet1/1
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-02
+      Ethernet1/2:
+        alias: bldgb-acc-02_Ethernet1/2
+        type: ethernet
+        link: bldgb-acc-02__bldgb-f2-pc-01
+      Ethernet1/3:
+        alias: bldgb-acc-02_Ethernet1/3
+        type: ethernet
+        link: bldgb-acc-02__bldgb-f2-pc-02
+  bldgb-f2-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgb-f2-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.42.2.11/24
+        link: bldgb-acc-02__bldgb-f2-pc-01
+  bldgb-f2-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgb-f2-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.42.2.12/24
+        link: bldgb-acc-02__bldgb-f2-pc-02
+  bldgb-acc-03:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgb-acc-03_Ethernet1/1
+        type: ethernet
+        link: bldgb-dist-01__bldgb-acc-03
+      Ethernet1/2:
+        alias: bldgb-acc-03_Ethernet1/2
+        type: ethernet
+        link: bldgb-acc-03__bldgb-f3-pc-01
+      Ethernet1/3:
+        alias: bldgb-acc-03_Ethernet1/3
+        type: ethernet
+        link: bldgb-acc-03__bldgb-f3-pc-02
+  bldgb-f3-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgb-f3-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.42.3.11/24
+        link: bldgb-acc-03__bldgb-f3-pc-01
+  bldgb-f3-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgb-f3-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.42.3.12/24
+        link: bldgb-acc-03__bldgb-f3-pc-02
+  bldgc-dist-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgc-dist-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.177/30
+        link: bldgc-dist-01__spine-01
+      Ethernet1/2:
+        alias: bldgc-dist-01_Ethernet1/2
+        type: ethernet
+        ipv4: 10.1.0.181/30
+        link: bldgc-dist-01__spine-02
+      Ethernet1/3:
+        alias: bldgc-dist-01_Ethernet1/3
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-01
+      Ethernet1/4:
+        alias: bldgc-dist-01_Ethernet1/4
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-02
+      Ethernet1/5:
+        alias: bldgc-dist-01_Ethernet1/5
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-03
+  bldgc-acc-01:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgc-acc-01_Ethernet1/1
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-01
+      Ethernet1/2:
+        alias: bldgc-acc-01_Ethernet1/2
+        type: ethernet
+        link: bldgc-acc-01__bldgc-f1-pc-01
+      Ethernet1/3:
+        alias: bldgc-acc-01_Ethernet1/3
+        type: ethernet
+        link: bldgc-acc-01__bldgc-f1-pc-02
+  bldgc-f1-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgc-f1-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.43.1.11/24
+        link: bldgc-acc-01__bldgc-f1-pc-01
+  bldgc-f1-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgc-f1-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.43.1.12/24
+        link: bldgc-acc-01__bldgc-f1-pc-02
+  bldgc-acc-02:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgc-acc-02_Ethernet1/1
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-02
+      Ethernet1/2:
+        alias: bldgc-acc-02_Ethernet1/2
+        type: ethernet
+        link: bldgc-acc-02__bldgc-f2-pc-01
+      Ethernet1/3:
+        alias: bldgc-acc-02_Ethernet1/3
+        type: ethernet
+        link: bldgc-acc-02__bldgc-f2-pc-02
+  bldgc-f2-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgc-f2-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.43.2.11/24
+        link: bldgc-acc-02__bldgc-f2-pc-01
+  bldgc-f2-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgc-f2-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.43.2.12/24
+        link: bldgc-acc-02__bldgc-f2-pc-02
+  bldgc-acc-03:
+    interfaces:
+      Ethernet1/1:
+        alias: bldgc-acc-03_Ethernet1/1
+        type: ethernet
+        link: bldgc-dist-01__bldgc-acc-03
+      Ethernet1/2:
+        alias: bldgc-acc-03_Ethernet1/2
+        type: ethernet
+        link: bldgc-acc-03__bldgc-f3-pc-01
+      Ethernet1/3:
+        alias: bldgc-acc-03_Ethernet1/3
+        type: ethernet
+        link: bldgc-acc-03__bldgc-f3-pc-02
+  bldgc-f3-pc-01:
+    interfaces:
+      eth/1:
+        alias: bldgc-f3-pc-01_eth/1
+        type: ethernet
+        ipv4: 10.43.3.11/24
+        link: bldgc-acc-03__bldgc-f3-pc-01
+  bldgc-f3-pc-02:
+    interfaces:
+      eth/1:
+        alias: bldgc-f3-pc-02_eth/1
+        type: ethernet
+        ipv4: 10.43.3.12/24
+        link: bldgc-acc-03__bldgc-f3-pc-02
+  mgmt-sw-01:
+    interfaces:
+      Ethernet1/1:
+        alias: mgmt-sw-01_Ethernet1/1
+        type: ethernet
+        ipv4: 10.1.0.186/30
+        link: spine-03__mgmt-sw-01
+      Ethernet1/2:
+        alias: mgmt-sw-01_Ethernet1/2
+        type: ethernet
+        link: mgmt-sw-01__mgmt-nms-01
+      Ethernet1/3:
+        alias: mgmt-sw-01_Ethernet1/3
+        type: ethernet
+        link: mgmt-sw-01__mgmt-syslog-01
+      Ethernet1/4:
+        alias: mgmt-sw-01_Ethernet1/4
+        type: ethernet
+        link: mgmt-sw-01__mgmt-backup-01
+      Ethernet1/5:
+        alias: mgmt-sw-01_Ethernet1/5
+        type: ethernet
+        link: mgmt-sw-01__mgmt-radius-01
+  mgmt-nms-01:
+    interfaces:
+      eth/1:
+        alias: mgmt-nms-01_eth/1
+        type: ethernet
+        ipv4: 10.50.0.11/24
+        link: mgmt-sw-01__mgmt-nms-01
+  mgmt-syslog-01:
+    interfaces:
+      eth/1:
+        alias: mgmt-syslog-01_eth/1
+        type: ethernet
+        ipv4: 10.50.0.12/24
+        link: mgmt-sw-01__mgmt-syslog-01
+  mgmt-backup-01:
+    interfaces:
+      eth/1:
+        alias: mgmt-backup-01_eth/1
+        type: ethernet
+        ipv4: 10.50.0.13/24
+        link: mgmt-sw-01__mgmt-backup-01
+  mgmt-radius-01:
+    interfaces:
+      eth/1:
+        alias: mgmt-radius-01_eth/1
+        type: ethernet
+        ipv4: 10.50.0.14/24
+        link: mgmt-sw-01__mgmt-radius-01

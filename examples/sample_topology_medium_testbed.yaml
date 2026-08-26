@@ -1,0 +1,612 @@
+testbed:
+  name: sample_topology_medium
+  credentials:
+    default:
+      username: admin
+      password: admin
+devices:
+  router-01:
+    alias: router-01
+    type: router
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.1
+        port: 22
+  fw-01:
+    alias: fw-01
+    type: firewall
+    os: asa
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.2
+        port: 22
+  core-sw-01:
+    alias: core-sw-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.3
+        port: 22
+  core-sw-02:
+    alias: core-sw-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.0.0.4
+        port: 22
+  dmz-sw-01:
+    alias: dmz-sw-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.7.2
+        port: 22
+  web-01:
+    alias: web-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.2.11
+        port: 22
+  mail-01:
+    alias: mail-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.2.12
+        port: 22
+  dns-01:
+    alias: dns-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.2.13
+        port: 22
+  srv-dist-01:
+    alias: srv-dist-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.4.2
+        port: 22
+  app-01:
+    alias: app-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.1.11
+        port: 22
+  db-01:
+    alias: db-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.1.21
+        port: 22
+  db-02:
+    alias: db-02
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.1.22
+        port: 22
+  file-01:
+    alias: file-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.1.31
+        port: 22
+  office-dist-01:
+    alias: office-dist-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.6.2
+        port: 22
+  office-acc-01:
+    alias: office-acc-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  office-acc-02:
+    alias: office-acc-02
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+  pc-01:
+    alias: pc-01
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.3.11
+        port: 22
+  pc-02:
+    alias: pc-02
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.3.12
+        port: 22
+  pc-03:
+    alias: pc-03
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.3.13
+        port: 22
+  pc-04:
+    alias: pc-04
+    type: endpoint
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.3.14
+        port: 22
+  mgmt-sw-01:
+    alias: mgmt-sw-01
+    type: switch
+    os: iosxe
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.1.8.2
+        port: 22
+  mgmt-01:
+    alias: mgmt-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.4.11
+        port: 22
+  monitor-01:
+    alias: monitor-01
+    type: server
+    os: linux
+    credentials:
+      default:
+        username: "%{testbed.credentials.default.username}"
+        password: "%{testbed.credentials.default.password}"
+    connections:
+      defaults:
+        class: unicon.Unicon
+      cli:
+        protocol: ssh
+        ip: 10.10.4.12
+        port: 22
+topology:
+  router-01:
+    interfaces:
+      GigabitEthernet0/0:
+        alias: router-01_GigabitEthernet0/0
+        type: ethernet
+        ipv4: 203.0.113.1/30
+      GigabitEthernet0/1:
+        alias: router-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.0.1/30
+        link: router-01__fw-01
+  fw-01:
+    interfaces:
+      GigabitEthernet0/0:
+        alias: fw-01_GigabitEthernet0/0
+        type: ethernet
+        ipv4: 10.1.0.2/30
+        link: router-01__fw-01
+      GigabitEthernet0/1:
+        alias: fw-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.1.1/30
+        link: fw-01__core-sw-01
+      GigabitEthernet0/2:
+        alias: fw-01_GigabitEthernet0/2
+        type: ethernet
+        ipv4: 10.1.2.1/30
+        link: fw-01__core-sw-02
+      GigabitEthernet0/3:
+        alias: fw-01_GigabitEthernet0/3
+        type: ethernet
+        ipv4: 10.1.7.1/30
+        link: fw-01__dmz-sw-01
+  core-sw-01:
+    interfaces:
+      GigabitEthernet1/0/1:
+        alias: core-sw-01_GigabitEthernet1/0/1
+        type: ethernet
+        ipv4: 10.1.1.2/30
+        link: fw-01__core-sw-01
+      GigabitEthernet1/0/2:
+        alias: core-sw-01_GigabitEthernet1/0/2
+        type: ethernet
+        ipv4: 10.1.3.1/30
+        link: core-sw-01__core-sw-02
+      GigabitEthernet1/0/3:
+        alias: core-sw-01_GigabitEthernet1/0/3
+        type: ethernet
+        ipv4: 10.1.4.1/30
+        link: core-sw-01__srv-dist-01
+      GigabitEthernet1/0/4:
+        alias: core-sw-01_GigabitEthernet1/0/4
+        type: ethernet
+        ipv4: 10.1.6.1/30
+        link: core-sw-01__office-dist-01
+  core-sw-02:
+    interfaces:
+      GigabitEthernet1/0/1:
+        alias: core-sw-02_GigabitEthernet1/0/1
+        type: ethernet
+        ipv4: 10.1.2.2/30
+        link: fw-01__core-sw-02
+      GigabitEthernet1/0/2:
+        alias: core-sw-02_GigabitEthernet1/0/2
+        type: ethernet
+        ipv4: 10.1.3.2/30
+        link: core-sw-01__core-sw-02
+      GigabitEthernet1/0/3:
+        alias: core-sw-02_GigabitEthernet1/0/3
+        type: ethernet
+        ipv4: 10.1.5.1/30
+        link: core-sw-02__srv-dist-01
+      GigabitEthernet1/0/4:
+        alias: core-sw-02_GigabitEthernet1/0/4
+        type: ethernet
+        ipv4: 10.1.8.1/30
+        link: core-sw-02__mgmt-sw-01
+  dmz-sw-01:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: dmz-sw-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.7.2/30
+        link: fw-01__dmz-sw-01
+      GigabitEthernet0/2:
+        alias: dmz-sw-01_GigabitEthernet0/2
+        type: ethernet
+        link: dmz-sw-01__web-01
+      GigabitEthernet0/3:
+        alias: dmz-sw-01_GigabitEthernet0/3
+        type: ethernet
+        link: dmz-sw-01__mail-01
+      GigabitEthernet0/4:
+        alias: dmz-sw-01_GigabitEthernet0/4
+        type: ethernet
+        link: dmz-sw-01__dns-01
+  web-01:
+    interfaces:
+      eth0:
+        alias: web-01_eth0
+        type: ethernet
+        ipv4: 10.10.2.11/24
+        link: dmz-sw-01__web-01
+  mail-01:
+    interfaces:
+      eth0:
+        alias: mail-01_eth0
+        type: ethernet
+        ipv4: 10.10.2.12/24
+        link: dmz-sw-01__mail-01
+  dns-01:
+    interfaces:
+      eth0:
+        alias: dns-01_eth0
+        type: ethernet
+        ipv4: 10.10.2.13/24
+        link: dmz-sw-01__dns-01
+  srv-dist-01:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: srv-dist-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.4.2/30
+        link: core-sw-01__srv-dist-01
+      GigabitEthernet0/2:
+        alias: srv-dist-01_GigabitEthernet0/2
+        type: ethernet
+        ipv4: 10.1.5.2/30
+        link: core-sw-02__srv-dist-01
+      GigabitEthernet0/3:
+        alias: srv-dist-01_GigabitEthernet0/3
+        type: ethernet
+        link: srv-dist-01__app-01
+      GigabitEthernet0/4:
+        alias: srv-dist-01_GigabitEthernet0/4
+        type: ethernet
+        link: srv-dist-01__db-01
+      GigabitEthernet0/5:
+        alias: srv-dist-01_GigabitEthernet0/5
+        type: ethernet
+        link: srv-dist-01__db-02
+      GigabitEthernet0/6:
+        alias: srv-dist-01_GigabitEthernet0/6
+        type: ethernet
+        link: srv-dist-01__file-01
+  app-01:
+    interfaces:
+      eth0:
+        alias: app-01_eth0
+        type: ethernet
+        ipv4: 10.10.1.11/24
+        link: srv-dist-01__app-01
+  db-01:
+    interfaces:
+      eth0:
+        alias: db-01_eth0
+        type: ethernet
+        ipv4: 10.10.1.21/24
+        link: srv-dist-01__db-01
+  db-02:
+    interfaces:
+      eth0:
+        alias: db-02_eth0
+        type: ethernet
+        ipv4: 10.10.1.22/24
+        link: srv-dist-01__db-02
+  file-01:
+    interfaces:
+      eth0:
+        alias: file-01_eth0
+        type: ethernet
+        ipv4: 10.10.1.31/24
+        link: srv-dist-01__file-01
+  office-dist-01:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: office-dist-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.6.2/30
+        link: core-sw-01__office-dist-01
+      GigabitEthernet0/2:
+        alias: office-dist-01_GigabitEthernet0/2
+        type: ethernet
+        link: office-dist-01__office-acc-01
+      GigabitEthernet0/3:
+        alias: office-dist-01_GigabitEthernet0/3
+        type: ethernet
+        link: office-dist-01__office-acc-02
+  office-acc-01:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: office-acc-01_GigabitEthernet0/1
+        type: ethernet
+        link: office-dist-01__office-acc-01
+      GigabitEthernet0/2:
+        alias: office-acc-01_GigabitEthernet0/2
+        type: ethernet
+        link: office-acc-01__pc-01
+      GigabitEthernet0/3:
+        alias: office-acc-01_GigabitEthernet0/3
+        type: ethernet
+        link: office-acc-01__pc-02
+  office-acc-02:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: office-acc-02_GigabitEthernet0/1
+        type: ethernet
+        link: office-dist-01__office-acc-02
+      GigabitEthernet0/2:
+        alias: office-acc-02_GigabitEthernet0/2
+        type: ethernet
+        link: office-acc-02__pc-03
+      GigabitEthernet0/3:
+        alias: office-acc-02_GigabitEthernet0/3
+        type: ethernet
+        link: office-acc-02__pc-04
+  pc-01:
+    interfaces:
+      eth0:
+        alias: pc-01_eth0
+        type: ethernet
+        ipv4: 10.10.3.11/24
+        link: office-acc-01__pc-01
+  pc-02:
+    interfaces:
+      eth0:
+        alias: pc-02_eth0
+        type: ethernet
+        ipv4: 10.10.3.12/24
+        link: office-acc-01__pc-02
+  pc-03:
+    interfaces:
+      eth0:
+        alias: pc-03_eth0
+        type: ethernet
+        ipv4: 10.10.3.13/24
+        link: office-acc-02__pc-03
+  pc-04:
+    interfaces:
+      eth0:
+        alias: pc-04_eth0
+        type: ethernet
+        ipv4: 10.10.3.14/24
+        link: office-acc-02__pc-04
+  mgmt-sw-01:
+    interfaces:
+      GigabitEthernet0/1:
+        alias: mgmt-sw-01_GigabitEthernet0/1
+        type: ethernet
+        ipv4: 10.1.8.2/30
+        link: core-sw-02__mgmt-sw-01
+      GigabitEthernet0/2:
+        alias: mgmt-sw-01_GigabitEthernet0/2
+        type: ethernet
+        link: mgmt-sw-01__mgmt-01
+      GigabitEthernet0/3:
+        alias: mgmt-sw-01_GigabitEthernet0/3
+        type: ethernet
+        link: mgmt-sw-01__monitor-01
+  mgmt-01:
+    interfaces:
+      eth0:
+        alias: mgmt-01_eth0
+        type: ethernet
+        ipv4: 10.10.4.11/24
+        link: mgmt-sw-01__mgmt-01
+  monitor-01:
+    interfaces:
+      eth0:
+        alias: monitor-01_eth0
+        type: ethernet
+        ipv4: 10.10.4.12/24
+        link: mgmt-sw-01__monitor-01
