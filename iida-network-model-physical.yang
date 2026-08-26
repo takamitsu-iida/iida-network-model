@@ -149,6 +149,24 @@ submodule iida-network-model-physical {
             "Diagram zone for grouping devices into Graphviz subgraph clusters.
              Examples: 'core', 'dmz', 'branch-a', 'wan-edge'";
         }
+        leaf syslog-min-severity {
+          type enumeration {
+            enum "emergency"     { value 0; }
+            enum "alert"         { value 1; }
+            enum "critical"      { value 2; }
+            enum "error"         { value 3; }
+            enum "warning"       { value 4; }
+            enum "notice"        { value 5; }
+            enum "informational" { value 6; }
+            enum "debug"         { value 7; }
+          }
+          description
+            "Minimum SYSLOG severity level to collect from this device (RFC 5424).
+             Messages less severe than this level are silently discarded before
+             root-cause inference.  If absent, all severity levels are accepted.
+             Example: 'informational' accepts emergency..informational (0-6);
+                      'warning' accepts only emergency..warning (0-4).";
+        }
 
         list interface {
           key "interface-id";
