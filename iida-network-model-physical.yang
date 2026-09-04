@@ -167,6 +167,15 @@ submodule iida-network-model-physical {
              Example: 'informational' accepts emergency..informational (0-6);
                       'warning' accepts only emergency..warning (0-4).";
         }
+        leaf node-monitor-enabled {
+          type boolean;
+          default "false";
+          description
+            "Whether the node state monitor actively probes this device.
+             When false, the device remains in the topology but is not a
+             monitoring target. This allows monitoring scope to be controlled
+             independently from topology and SYSLOG collection.";
+        }
 
         list interface {
           key "interface-id";
