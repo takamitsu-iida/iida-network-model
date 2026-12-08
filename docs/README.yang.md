@@ -73,12 +73,14 @@ network-model
 │       ├── management-ip-address / management-gateway
 │       ├── in-band-interface-id
 │       ├── management-loopback
-│       └── out-of-band            # OOB 管理設定
+│       └── out-of-band            # OOB 管理設定 (インタフェース・アドレス・ゲートウェイ)
 │
 └── services                       # 機器が使うネットワークサービス (共通設定)
     ├── ntp/server[]               # 全機器の NTP サーバ (address / prefer)
+    ├── syslog                     # 全機器の syslog サーバ (server[]/address) と送る重大度 (severity)
     └── device-services[]          # 機器ごとの指定 (全体の指定を置き換える)
-        └── ntp!/server[]
+        ├── ntp!/server[]
+        └── syslog!
 ```
 
 ---
@@ -254,17 +256,26 @@ module: iida-network-model
      |        +--rw interface-id?    -> ../../../../physical-layer/device[device-id=current()/../../device-id]/interface/interface-id
      |        +--rw ip-address?      inet:ip-address
      |        +--rw prefix-length?   uint8
+     |        +--rw gateway?         inet:ip-address
      +--rw services
         +--rw ntp
         |  +--rw server* [address]
         |     +--rw address    inet:ip-address
         |     +--rw prefer?    boolean
+        +--rw syslog
+        |  +--rw severity?   enumeration
+        |  +--rw server* [address]
+        |     +--rw address    inet:ip-address
         +--rw device-services* [device-id]
            +--rw device-id    -> ../../../physical-layer/device/device-id
            +--rw ntp!
+           |  +--rw server* [address]
+           |     +--rw address    inet:ip-address
+           |     +--rw prefer?    boolean
+           +--rw syslog!
+              +--rw severity?   enumeration
               +--rw server* [address]
                  +--rw address    inet:ip-address
-                 +--rw prefer?    boolean
 ```
 
 <br><br>
@@ -295,7 +306,7 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 ### `services`
 
-トポロジーには含まれない、機器が使うネットワークサービス (共通設定) を保持します (サブモジュール `iida-network-model-services`)。現在は NTP だけです。`services/ntp` は全機器に適用し、`services/device-services[device-id]/ntp` があればその機器では全体の指定を置き換えます (presence コンテナなので、空の `ntp: {}` を書くと「その機器は NTP を使わない」になります)。
+トポロジーには含まれない、機器が使うネットワークサービス (共通設定) を保持します (サブモジュール `iida-network-model-services`)。NTP と syslog です。`services/ntp`・`services/syslog` は全機器に適用し、`services/device-services[device-id]/ntp`・`.../syslog` があればその機器では全体の指定を置き換えます (presence コンテナなので、空の `ntp: {}` を書くと「その機器は NTP を使わない」になります)。`syslog/severity` は機器が syslog サーバに送る最も低い重大度です (`physical-layer/device/syslog-min-severity` は収集側の相関エンジンが受け取る重大度で、機器の設定ではありません)。
 
 ### 論理インタフェース (Port-channel / VLAN インタフェース) の書き方
 
@@ -311,6 +322,7 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09   | `management/device-management/out-of-band/gateway` (OOB 管理のデフォルトゲートウェイ)、`services/syslog` と `services/device-services/syslog` (syslog サーバと送る重大度) を追加 |
 | 2026-12-08   | `layer2-interface-config/voice-vlan`、`layer3-interface-config/dhcp-relay-address`、`services` サブモジュール (全体・機器ごとの NTP サーバ) を追加。`bgp-session/endpoint/device-id` の leafref のパスの誤りを修正 (pyang --strict が通るように) |
 | 2026-07-17   | IPv6 対応 (`inet:ip-address`/`ip-prefix` へ一般化)、LAG/MLAG 追加、VRRP/HSRP/GLBP 追加、BGP/OSPF/再配送追加、`management` コンテナ追加、`port-type` ラベル修正 |
 | 2026-07-01   | `device` に `asn`/`loopback` 追加、`interface` に `ip-address` 追加、`physical-connection` エンドポイントをリスト化 (IP CLOS 対応)                             |

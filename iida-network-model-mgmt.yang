@@ -88,6 +88,13 @@ submodule iida-network-model-mgmt {
             }
             description "Prefix length for the OOB management IP.";
           }
+          leaf gateway {
+            when "../enabled = 'true'";
+            type inet:ip-address;
+            description
+              "Default gateway of the OOB management interface (reached through
+               the management VRF, separate from the in-band routing table).";
+          }
         }
       }
     } // end management

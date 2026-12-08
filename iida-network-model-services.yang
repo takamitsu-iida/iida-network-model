@@ -10,8 +10,9 @@ submodule iida-network-model-services {
 
   description
     "Network services used by devices (common settings that are not part of the
-     topology): currently NTP. Settings under services/ntp apply to every device;
-     services/device-services/ntp replaces them for a single device.";
+     topology): NTP and syslog. Settings under services/ntp and services/syslog
+     apply to every device; services/device-services/ntp and .../syslog replace
+     them for a single device.";
 
   // ===========================================================================
   // Common Groupings
@@ -33,6 +34,33 @@ submodule iida-network-model-services {
     }
   }
 
+  grouping syslog-servers {
+    leaf severity {
+      type enumeration {
+        enum "emergency"     { value 0; }
+        enum "alert"         { value 1; }
+        enum "critical"      { value 2; }
+        enum "error"         { value 3; }
+        enum "warning"       { value 4; }
+        enum "notice"        { value 5; }
+        enum "informational" { value 6; }
+        enum "debug"         { value 7; }
+      }
+      description
+        "Lowest severity sent to the syslog servers (messages at this level and
+         more severe are sent). If absent, the device default is used.";
+    }
+    list server {
+      key "address";
+      ordered-by user;
+      description "Syslog servers the device sends messages to.";
+      leaf address {
+        type inet:ip-address;
+        description "IP address of the syslog server.";
+      }
+    }
+  }
+
   // ===========================================================================
   // Services
   // ===========================================================================
@@ -43,6 +71,11 @@ submodule iida-network-model-services {
       container ntp {
         description "NTP servers used by every device unless overridden per device.";
         uses ntp-servers;
+      }
+
+      container syslog {
+        description "Syslog servers used by every device unless overridden per device.";
+        uses syslog-servers;
       }
 
       list device-services {
@@ -58,6 +91,12 @@ submodule iida-network-model-services {
           presence "Use these NTP servers instead of services/ntp.";
           description "NTP servers for this device (replaces services/ntp).";
           uses ntp-servers;
+        }
+
+        container syslog {
+          presence "Use these syslog settings instead of services/syslog.";
+          description "Syslog settings for this device (replaces services/syslog).";
+          uses syslog-servers;
         }
       }
     } // end services

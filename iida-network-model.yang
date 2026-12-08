@@ -16,6 +16,11 @@ module iida-network-model {
      Composed from submodules: physical, l2, l3, mgmt, services.
      Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat.";
 
+  revision "2026-12-09" {
+    description "Add out-of-band/gateway (default gateway of the OOB management
+                 interface) and services/syslog (syslog servers and the trap
+                 severity, network-wide and per device).";
+  }
   revision "2026-12-08" {
     description "Add inputs needed to generate device configurations:
                  layer2-interface-config/voice-vlan (IP phone ports),

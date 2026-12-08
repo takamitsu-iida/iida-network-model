@@ -572,6 +572,8 @@ class Validator:
                     self.chk_uint(oob["prefix-length"], 0, 128, f"{p}.out-of-band.prefix-length")
                 if "interface-id" in oob and did in self.device_ids:
                     self.chk_iface_ref(did, oob["interface-id"], f"{p}.out-of-band.interface-id")
+                if "gateway" in oob:
+                    self.chk_ip_address(oob["gateway"], f"{p}.out-of-band.gateway")
 
     # ── services ──────────────────────────────────────────────────────────────
 
@@ -590,8 +592,26 @@ class Validator:
             if "prefer" in srv and not isinstance(srv["prefer"], bool):
                 self.err(f"{sp}.prefer: {srv['prefer']!r} is not a boolean")
 
+    SYSLOG_SEVERITY = {"emergency", "alert", "critical", "error", "warning", "notice", "informational", "debug"}
+
+    def _validate_syslog(self, sl: dict, p: str) -> None:
+        if "severity" in sl and sl["severity"] not in self.SYSLOG_SEVERITY:
+            self.err(f"{p}.severity: {sl['severity']!r} is not one of {sorted(self.SYSLOG_SEVERITY)}")
+        seen: set[str] = set()
+        for j, srv in enumerate(_list(sl.get("server"))):
+            sp = f"{p}.server[{j}]"
+            addr = srv.get("address")
+            if addr is None:
+                self.err(f"{sp}: missing required key 'address'")
+                continue
+            self.chk_ip_address(addr, f"{sp}.address")
+            if str(addr) in seen:
+                self.err(f"{sp}: duplicate address {addr}")
+            seen.add(str(addr))
+
     def _validate_services(self, svc: dict) -> None:
         self._validate_ntp(_dict(svc.get("ntp")), "services.ntp")
+        self._validate_syslog(_dict(svc.get("syslog")), "services.syslog")
         seen: set[str] = set()
         for i, ds in enumerate(_list(svc.get("device-services"))):
             p = f"services.device-services[{i}]"
@@ -606,6 +626,8 @@ class Validator:
             self.chk_device_ref(did, f"{p}.device-id")
             if "ntp" in ds:
                 self._validate_ntp(_dict(ds.get("ntp")), f"{p}.ntp")
+            if "syslog" in ds:
+                self._validate_syslog(_dict(ds.get("syslog")), f"{p}.syslog")
 
     # ── entry point ───────────────────────────────────────────────────────────
 
