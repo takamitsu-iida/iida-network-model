@@ -67,6 +67,7 @@ class Validator:
         self.subnet_ids:       set[str]        = set()
         self.lag_ids:          dict[str, set[str]] = {}   # device_id → {lag_id}
         self.route_policy_names: set[str]      = set()
+        self.acl_names:        set[str]        = set()
 
     # ── reporting ──────────────────────────────────────────────────────────────
 
@@ -382,6 +383,10 @@ class Validator:
                 self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")
             if len(set(map(str, relays))) != len(relays):
                 self.err(f"{p}.dhcp-relay-address: duplicate address")
+            for k in ("ingress", "egress"):     # iida-network-acl: acl-binding (leafref → acl-set/name)
+                name = _dict(l3if.get("acl-binding")).get(k)
+                if name is not None and name not in self.acl_names:
+                    self.err(f"{p}.acl-binding.{k}: leafref to unknown acl-set {name!r}")
 
         # host-config
         seen_hc: set[str] = set()
@@ -594,6 +599,49 @@ class Validator:
 
     SYSLOG_SEVERITY = {"emergency", "alert", "critical", "error", "warning", "notice", "informational", "debug"}
 
+    ACL_TYPE     = {"ipv4", "ipv6", "mixed"}
+    ACL_PROTOCOL = {"any", "ip", "tcp", "udp", "icmp", "icmpv6"}
+    ACL_ACTION   = {"permit", "deny", "permit-log", "deny-log"}
+
+    def _validate_acl(self, acl: dict) -> None:
+        """iida-network-acl: acl/acl-set と acl-entry。"""
+        seen: set[str] = set()
+        for i, a in enumerate(_list(acl.get("acl-set"))):
+            name = a.get("name")
+            p = f"acl.acl-set[{name if name is not None else i}]"
+            if not isinstance(name, str) or not 1 <= len(name) <= 64:
+                self.err(f"{p}: 'name' must be a string of 1..64 characters")
+            elif name in seen:
+                self.err(f"{p}: duplicate name {name!r}")
+            seen.add(str(name))
+            if "type" in a:
+                self.chk_enum(a["type"], self.ACL_TYPE, f"{p}.type")
+            seqs: set[int] = set()
+            for j, e in enumerate(_list(a.get("acl-entry"))):
+                ep = f"{p}.acl-entry[{j}]"
+                if "sequence" not in e:
+                    self.err(f"{ep}: missing required key 'sequence'")
+                else:
+                    self.chk_uint(e["sequence"], 0, 4294967295, f"{ep}.sequence")
+                    if e["sequence"] in seqs:
+                        self.err(f"{ep}: duplicate sequence {e['sequence']}")
+                    seqs.add(e["sequence"])
+                if "action" not in e:
+                    self.err(f"{ep}: missing required key 'action'")
+                else:
+                    self.chk_enum(e["action"], self.ACL_ACTION, f"{ep}.action")
+                m = _dict(e.get("match"))
+                proto = m.get("protocol", "any")
+                self.chk_enum(proto, self.ACL_PROTOCOL, f"{ep}.match.protocol")
+                for k in ("source-address", "destination-address"):
+                    if k in m:
+                        self.chk_ip_prefix(m[k], f"{ep}.match.{k}")
+                for k in ("source-port", "destination-port"):
+                    if k in m:
+                        self.chk_uint(m[k], 0, 65535, f"{ep}.match.{k}")
+                        if proto not in ("tcp", "udp"):
+                            self.warn(f"{ep}.match.{k}: port is meaningful only for protocol tcp / udp (got {proto!r})")
+
     def _validate_syslog(self, sl: dict, p: str) -> None:
         if "severity" in sl and sl["severity"] not in self.SYSLOG_SEVERITY:
             self.err(f"{p}.severity: {sl['severity']!r} is not one of {sorted(self.SYSLOG_SEVERITY)}")
@@ -646,6 +694,10 @@ class Validator:
 
         if "layer2-layer" in nm:
             self._validate_l2(_dict(nm["layer2-layer"]))
+
+        self.acl_names = {str(a.get("name")) for a in _list(_dict(nm.get("acl")).get("acl-set"))}
+        if "acl" in nm:
+            self._validate_acl(_dict(nm["acl"]))
 
         if "layer3-layer" in nm:
             self._validate_l3(_dict(nm["layer3-layer"]))
