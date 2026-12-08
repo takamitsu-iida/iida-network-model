@@ -185,7 +185,7 @@ module: iida-network-model
      |  |  +--rw primary-prefix-length?   uint8
      |  |  +--rw default-gateway?         inet:ip-address
      |  |  +--rw associated-subnet-id?    -> ../../ip-subnet/subnet-id
-     |  +--rw static-route* [destination-prefix next-hop]
+     |  +--rw static-route* [device-id destination-prefix next-hop]
      |  |  +--rw device-id?                 -> ../../../physical-layer/device/device-id
      |  |  +--rw destination-prefix         inet:ip-prefix
      |  |  +--rw next-hop                   inet:ip-address

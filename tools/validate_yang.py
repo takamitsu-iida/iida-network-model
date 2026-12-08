@@ -414,9 +414,9 @@ class Validator:
             if not dst or not nh:
                 self.err(f"{p}: missing required key 'destination-prefix' or 'next-hop'")
             else:
-                key = (dst, nh)
+                key = (rt.get("device-id"), dst, nh)
                 if key in seen_rt:
-                    self.err(f"{p}: duplicate key ({dst}, {nh})")
+                    self.err(f"{p}: duplicate key ({rt.get('device-id')}, {dst}, {nh})")
                 seen_rt.add(key)
                 self.chk_ip_prefix(dst, f"{p}.destination-prefix")
                 self.chk_ip_address(nh, f"{p}.next-hop")

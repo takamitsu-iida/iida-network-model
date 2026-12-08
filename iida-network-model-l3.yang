@@ -133,8 +133,11 @@ submodule iida-network-model-l3 {
       }
 
       list static-route {
-        key "destination-prefix next-hop";
-        description "Global static routes configured on routing devices.";
+        key "device-id destination-prefix next-hop";
+        description
+          "Global static routes configured on routing devices.
+           device-id is part of the key so that several devices can share
+           the same route (e.g. the same default gateway).";
         leaf device-id {
           type leafref {
             path "../../../physical-layer/device/device-id";
