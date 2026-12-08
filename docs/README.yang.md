@@ -46,6 +46,7 @@ network-model
 ├── layer2-layer
 │   ├── vlan[]                     # VLAN 定義
 │   ├── layer2-interface-config[]  # access/trunk/layer3 モード設定
+│   │   └── voice-vlan             # IP 電話用の音声 VLAN (access のとき)
 │   └── link-aggregation[]         # LAG/LACP/MLAG 設定
 │       ├── mode (static/lacp-active/lacp-passive)
 │       ├── lacp-rate / min-links
@@ -55,7 +56,8 @@ network-model
 ├── layer3-layer
 │   ├── ip-subnet[]                # サブネット定義
 │   ├── layer3-interface-config[]  # インタフェースの IP アドレス設定
-│   │   └── addresses[]            # 複数アドレス対応 (IPv4/IPv6)
+│   │   ├── addresses[]            # 複数アドレス対応 (IPv4/IPv6)
+│   │   └── dhcp-relay-address*    # DHCP リレー先 (IP helper address)
 │   ├── host-config[]              # ホスト向け L3 設定
 │   ├── static-route[]             # スタティックルート
 │   ├── first-hop-redundancy[]     # VRRP/HSRP/GLBP グループ設定
@@ -65,13 +67,18 @@ network-model
 │       ├── ospf                   # プロセス / エリア
 │       └── redistribution[]       # プロトコル間再配送
 │
-└── management
-    ├── management-vlan            # 管理 VLAN (global)
-    └── device-management[]        # デバイス単位の管理設定
-        ├── management-ip-address / management-gateway
-        ├── in-band-interface-id
-        ├── management-loopback
-        └── out-of-band            # OOB 管理設定
+├── management
+│   ├── management-vlan            # 管理 VLAN (global)
+│   └── device-management[]        # デバイス単位の管理設定
+│       ├── management-ip-address / management-gateway
+│       ├── in-band-interface-id
+│       ├── management-loopback
+│       └── out-of-band            # OOB 管理設定
+│
+└── services                       # 機器が使うネットワークサービス (共通設定)
+    ├── ntp/server[]               # 全機器の NTP サーバ (address / prefer)
+    └── device-services[]          # 機器ごとの指定 (全体の指定を置き換える)
+        └── ntp!/server[]
 ```
 
 ---
@@ -84,7 +91,7 @@ network-model
 - `+--rw` — 読み書き可能な設定ノード (`config true`)
 - `*` — リスト (`list`)
 - `?` — 省略可能 (`not mandatory`)
-- `!` — presence コンテナ（明示的に生成しない限り存在しない。BGP/OSPF が該当）
+- `!` — presence コンテナ（明示的に生成しない限り存在しない。BGP/OSPF、機器ごとの NTP が該当）
 - `->` — leafref（他ノードへの参照）
 
 ```
@@ -92,26 +99,28 @@ module: iida-network-model
   +--rw network-model
      +--rw physical-layer
      |  +--rw device* [device-id]
-     |  |  +--rw device-id           string
-     |  |  +--rw device-name?        string
-     |  |  +--rw device-type?        enumeration
-     |  |  +--rw vendor?             string
-     |  |  +--rw model?              string
-     |  |  +--rw os-version?         string
-     |  |  +--rw serial-number?      string
-     |  |  +--rw role?               enumeration
+     |  |  +--rw device-id               string
+     |  |  +--rw device-name?            string
+     |  |  +--rw device-type?            enumeration
+     |  |  +--rw vendor?                 string
+     |  |  +--rw model?                  string
+     |  |  +--rw os-version?             string
+     |  |  +--rw serial-number?          string
+     |  |  +--rw role?                   enumeration
      |  |  +--rw location
      |  |  |  +--rw site-id?     string
      |  |  |  +--rw building?    string
      |  |  |  +--rw room?        string
      |  |  |  +--rw rack-id?     string
      |  |  |  +--rw rack-unit?   uint8
-     |  |  +--rw hw-revision?        string
-     |  |  +--rw install-date?       yang:date-and-time
-     |  |  +--rw end-of-life-date?   yang:date-and-time
-     |  |  +--rw asn?                uint32
-     |  |  +--rw loopback?           inet:ip-prefix
-     |  |  +--rw zone?               string
+     |  |  +--rw hw-revision?            string
+     |  |  +--rw install-date?           yang:date-and-time
+     |  |  +--rw end-of-life-date?       yang:date-and-time
+     |  |  +--rw asn?                    uint32
+     |  |  +--rw loopback?               inet:ip-prefix
+     |  |  +--rw zone?                   string
+     |  |  +--rw syslog-min-severity?    enumeration
+     |  |  +--rw node-monitor-enabled?   boolean
      |  |  +--rw interface* [interface-id]
      |  |     +--rw interface-id            string
      |  |     +--rw description?            string
@@ -136,6 +145,7 @@ module: iida-network-model
      |  |  +--rw interface-id    -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
      |  |  +--rw l2-mode?        enumeration
      |  |  +--rw access-vlan     -> ../../vlan/vlan-id
+     |  |  +--rw voice-vlan?     -> ../../vlan/vlan-id
      |  |  +--rw trunk-vlans* [vlan-id]
      |  |  |  +--rw vlan-id    -> ../../../vlan/vlan-id
      |  |  +--rw native-vlan?    -> ../../vlan/vlan-id
@@ -166,6 +176,7 @@ module: iida-network-model
      |  |  |  +--rw prefix-length?          uint8
      |  |  |  +--rw associated-subnet-id?   -> ../../../ip-subnet/subnet-id
      |  |  +--rw ip-routing-enabled?   boolean
+     |  |  +--rw dhcp-relay-address*   inet:ip-address
      |  |  +--rw routing
      |  |     +--rw ospf-area?   string
      |  +--rw host-config* [device-id]
@@ -197,47 +208,63 @@ module: iida-network-model
      |  |     +--rw set-local-preference?   uint32
      |  |     +--rw set-metric?             uint32
      |  +--rw routing-config* [device-id]
-     |     +--rw device-id         -> ../../../physical-layer/device/device-id
-     |     +--rw router-id?        inet:ip-address
-     |     +--rw bgp!
-     |     |  +--rw local-asn     uint32
-     |     |  +--rw peer-group* [name]
-     |     |  |  +--rw name             string
-     |     |  |  +--rw peer-asn?        uint32
-     |     |  |  +--rw import-policy?   -> ../../../../route-policy/name
-     |     |  |  +--rw export-policy?   -> ../../../../route-policy/name
-     |     |  +--rw neighbor* [neighbor-address]
-     |     |     +--rw neighbor-address    inet:ip-address
-     |     |     +--rw peer-asn?           uint32
-     |     |     +--rw peer-group?         -> ../../peer-group/name
-     |     |     +--rw description?        string
-     |     |     +--rw address-family*     enumeration
-     |     |     +--rw import-policy?      -> ../../../../route-policy/name
-     |     |     +--rw export-policy?      -> ../../../../route-policy/name
-     |     +--rw ospf!
-     |     |  +--rw process-id?   string
-     |     |  +--rw area* [area-id]
-     |     |     +--rw area-id      string
-     |     |     +--rw area-type?   enumeration
-     |     +--rw redistribution* [source-protocol destination-protocol]
-     |        +--rw source-protocol         enumeration
-     |        +--rw destination-protocol    enumeration
-     |        +--rw route-policy?           -> ../../../route-policy/name
-     |        +--rw metric?                 uint32
+     |  |  +--rw device-id         -> ../../../physical-layer/device/device-id
+     |  |  +--rw router-id?        inet:ip-address
+     |  |  +--rw bgp!
+     |  |  |  +--rw local-asn     uint32
+     |  |  |  +--rw peer-group* [name]
+     |  |  |  |  +--rw name             string
+     |  |  |  |  +--rw peer-asn?        uint32
+     |  |  |  |  +--rw import-policy?   -> ../../../../route-policy/name
+     |  |  |  |  +--rw export-policy?   -> ../../../../route-policy/name
+     |  |  |  +--rw neighbor* [neighbor-address]
+     |  |  |     +--rw neighbor-address    inet:ip-address
+     |  |  |     +--rw peer-asn?           uint32
+     |  |  |     +--rw peer-group?         -> ../../peer-group/name
+     |  |  |     +--rw description?        string
+     |  |  |     +--rw address-family*     enumeration
+     |  |  |     +--rw import-policy?      -> ../../../../route-policy/name
+     |  |  |     +--rw export-policy?      -> ../../../../route-policy/name
+     |  |  +--rw ospf!
+     |  |  |  +--rw process-id?   string
+     |  |  |  +--rw area* [area-id]
+     |  |  |     +--rw area-id      string
+     |  |  |     +--rw area-type?   enumeration
+     |  |  +--rw redistribution* [source-protocol destination-protocol]
+     |  |     +--rw source-protocol         enumeration
+     |  |     +--rw destination-protocol    enumeration
+     |  |     +--rw route-policy?           -> ../../../route-policy/name
+     |  |     +--rw metric?                 uint32
+     |  +--rw bgp-session* [session-id]
+     |     +--rw session-id    string
+     |     +--rw type?         enumeration
+     |     +--rw endpoint* [device-id]
+     |        +--rw device-id    -> ../../../../physical-layer/device/device-id
      +--rw management
-        +--rw management-vlan?     -> ../../layer2-layer/vlan/vlan-id
-        +--rw device-management* [device-id]
-           +--rw device-id                   -> ../../../physical-layer/device/device-id
-           +--rw management-ip-address?      inet:ip-address
-           +--rw management-prefix-length?   uint8
-           +--rw management-gateway?         inet:ip-address
-           +--rw in-band-interface-id?       -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
-           +--rw management-loopback?        inet:ip-prefix
-           +--rw out-of-band
-              +--rw enabled?         boolean
-              +--rw interface-id?    -> ../../../../physical-layer/device[device-id=current()/../../device-id]/interface/interface-id
-              +--rw ip-address?      inet:ip-address
-              +--rw prefix-length?   uint8
+     |  +--rw management-vlan?     -> ../../layer2-layer/vlan/vlan-id
+     |  +--rw device-management* [device-id]
+     |     +--rw device-id                   -> ../../../physical-layer/device/device-id
+     |     +--rw management-ip-address?      inet:ip-address
+     |     +--rw management-prefix-length?   uint8
+     |     +--rw management-gateway?         inet:ip-address
+     |     +--rw in-band-interface-id?       -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
+     |     +--rw management-loopback?        inet:ip-prefix
+     |     +--rw out-of-band
+     |        +--rw enabled?         boolean
+     |        +--rw interface-id?    -> ../../../../physical-layer/device[device-id=current()/../../device-id]/interface/interface-id
+     |        +--rw ip-address?      inet:ip-address
+     |        +--rw prefix-length?   uint8
+     +--rw services
+        +--rw ntp
+        |  +--rw server* [address]
+        |     +--rw address    inet:ip-address
+        |     +--rw prefer?    boolean
+        +--rw device-services* [device-id]
+           +--rw device-id    -> ../../../physical-layer/device/device-id
+           +--rw ntp!
+              +--rw server* [address]
+                 +--rw address    inet:ip-address
+                 +--rw prefer?    boolean
 ```
 
 <br><br>
@@ -266,12 +293,25 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 管理プレーンを物理・L2・L3 から独立したコンテナとして分離します。グローバル管理 VLAN とデバイス単位の設定 (in-band IP、OOB インタフェース、管理ループバック) を保持します。
 
+### `services`
+
+トポロジーには含まれない、機器が使うネットワークサービス (共通設定) を保持します (サブモジュール `iida-network-model-services`)。現在は NTP だけです。`services/ntp` は全機器に適用し、`services/device-services[device-id]/ntp` があればその機器では全体の指定を置き換えます (presence コンテナなので、空の `ntp: {}` を書くと「その機器は NTP を使わない」になります)。
+
+### 論理インタフェース (Port-channel / VLAN インタフェース) の書き方
+
+`layer2-interface-config` と `layer3-interface-config` の `interface-id` は `physical-layer/device/interface` への leafref なので、論理インタフェースも `device/interface` に置きます (`port-type: other`)。
+
+- **ポートチャネル**: `link-aggregation` の `lag-id` と同じ名前 (例 `Port-channel1`) のインタフェースを置き、その L2 設定 (`l2-mode: trunk`、`trunk-vlans`、`native-vlan`) を `layer2-interface-config` に書きます。メンバーポートには L2 設定を書きません (ポートチャネルの設定がメンバーに使われます)。
+- **SVI**: `Vlan10` のようなインタフェースを置き、アドレスと DHCP リレー先を `layer3-interface-config` に書きます。
+- 例: `examples/sample_campus_cisco.yaml` (Catalyst のコア 1 台とフロアスイッチ 2 台。configbrain2 で機器ごとのコンフィグを作る入力の例)
+
 ---
 
 ## リビジョン履歴
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-08   | `layer2-interface-config/voice-vlan`、`layer3-interface-config/dhcp-relay-address`、`services` サブモジュール (全体・機器ごとの NTP サーバ) を追加。`bgp-session/endpoint/device-id` の leafref のパスの誤りを修正 (pyang --strict が通るように) |
 | 2026-07-17   | IPv6 対応 (`inet:ip-address`/`ip-prefix` へ一般化)、LAG/MLAG 追加、VRRP/HSRP/GLBP 追加、BGP/OSPF/再配送追加、`management` コンテナ追加、`port-type` ラベル修正 |
 | 2026-07-01   | `device` に `asn`/`loopback` 追加、`interface` に `ip-address` 追加、`physical-connection` エンドポイントをリスト化 (IP CLOS 対応)                             |
 | 2023-11-20   | 初版 (OpenConfig 的構造を参考に作成)                                                                                                                          |

@@ -62,6 +62,18 @@ submodule iida-network-model-l2 {
           mandatory true;
           description "VLAN ID for access ports.";
         }
+        leaf voice-vlan {
+          when "../l2-mode = 'access'" {
+            description "Only meaningful for access ports.";
+          }
+          type leafref {
+            path "../../vlan/vlan-id";
+          }
+          description
+            "Voice VLAN for an access port that connects an IP phone (with a PC
+             behind it). The phone sends voice traffic tagged with this VLAN,
+             and the PC uses access-vlan.";
+        }
         list trunk-vlans {
           when "../l2-mode = 'trunk'" {
             description "List of allowed VLAN IDs for trunk ports.";

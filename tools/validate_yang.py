@@ -290,6 +290,10 @@ class Validator:
                 self.err(f"{p}: 'access-vlan' is mandatory when l2-mode = 'access'")
             if "access-vlan" in l2if:
                 self.chk_vlan_ref(l2if["access-vlan"], f"{p}.access-vlan")
+            if "voice-vlan" in l2if:
+                if mode != "access":
+                    self.err(f"{p}: 'voice-vlan' is only allowed when l2-mode = 'access'")
+                self.chk_vlan_ref(l2if["voice-vlan"], f"{p}.voice-vlan")
             for tv in _list(l2if.get("trunk-vlans")):
                 self.chk_vlan_ref(tv.get("vlan-id"), f"{p}.trunk-vlans")
             if "native-vlan" in l2if:
@@ -373,6 +377,11 @@ class Validator:
                     self.chk_uint(addr["prefix-length"], 0, 128, f"{ap}.prefix-length")
                 if "associated-subnet-id" in addr:
                     self.chk_subnet_ref(addr["associated-subnet-id"], f"{ap}.associated-subnet-id")
+            relays = _list(l3if.get("dhcp-relay-address"))
+            for j, ra in enumerate(relays):
+                self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")
+            if len(set(map(str, relays))) != len(relays):
+                self.err(f"{p}.dhcp-relay-address: duplicate address")
 
         # host-config
         seen_hc: set[str] = set()
@@ -564,6 +573,40 @@ class Validator:
                 if "interface-id" in oob and did in self.device_ids:
                     self.chk_iface_ref(did, oob["interface-id"], f"{p}.out-of-band.interface-id")
 
+    # ── services ──────────────────────────────────────────────────────────────
+
+    def _validate_ntp(self, ntp: dict, p: str) -> None:
+        seen: set[str] = set()
+        for j, srv in enumerate(_list(ntp.get("server"))):
+            sp = f"{p}.server[{j}]"
+            addr = srv.get("address")
+            if addr is None:
+                self.err(f"{sp}: missing required key 'address'")
+                continue
+            self.chk_ip_address(addr, f"{sp}.address")
+            if str(addr) in seen:
+                self.err(f"{sp}: duplicate address {addr}")
+            seen.add(str(addr))
+            if "prefer" in srv and not isinstance(srv["prefer"], bool):
+                self.err(f"{sp}.prefer: {srv['prefer']!r} is not a boolean")
+
+    def _validate_services(self, svc: dict) -> None:
+        self._validate_ntp(_dict(svc.get("ntp")), "services.ntp")
+        seen: set[str] = set()
+        for i, ds in enumerate(_list(svc.get("device-services"))):
+            p = f"services.device-services[{i}]"
+            did = ds.get("device-id")
+            if not did:
+                self.err(f"{p}: missing required key 'device-id'")
+                continue
+            if did in seen:
+                self.err(f"{p}: duplicate device-id {did!r}")
+            seen.add(did)
+            p = f"services.device-services[{did}]"
+            self.chk_device_ref(did, f"{p}.device-id")
+            if "ntp" in ds:
+                self._validate_ntp(_dict(ds.get("ntp")), f"{p}.ntp")
+
     # ── entry point ───────────────────────────────────────────────────────────
 
     def validate(self) -> bool:
@@ -587,6 +630,9 @@ class Validator:
 
         if "management" in nm:
             self._validate_mgmt(_dict(nm["management"]))
+
+        if "services" in nm:
+            self._validate_services(_dict(nm["services"]))
 
         return len(self.errors) == 0
 

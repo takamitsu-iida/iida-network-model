@@ -84,6 +84,13 @@ submodule iida-network-model-l3 {
           default "true";
           description "If IP routing is enabled on this interface.";
         }
+        leaf-list dhcp-relay-address {
+          type inet:ip-address;
+          ordered-by user;
+          description
+            "DHCP server addresses to which DHCP requests received on this
+             interface are relayed (DHCP relay / IP helper address).";
+        }
         container routing {
           description "Layer 3 routing settings for the interface (IPv4/IPv6).";
           leaf ospf-area {
@@ -424,7 +431,7 @@ submodule iida-network-model-l3 {
           description "Exactly two devices forming this BGP session.";
           leaf device-id {
             type leafref {
-              path "../../../physical-layer/device/device-id";
+              path "../../../../physical-layer/device/device-id";
             }
             description "Device participating in this BGP session.";
           }

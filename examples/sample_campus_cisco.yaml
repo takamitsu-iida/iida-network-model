@@ -1,0 +1,280 @@
+# キャンパス LAN の例 — Cisco Catalyst のコア 1 台とフロアスイッチ 2 台
+#
+# configbrain2 (要件 → 根拠付きコンフィグ) の入力の例。機器ごとに model / os-version から
+# マニュアルの台帳 (機種・版) を選び、その版のマニュアルだけを根拠にコンフィグを作る。
+#   core-sw01    Catalyst 9300 / IOS XE 26.1
+#   floor1-sw01  Catalyst 9300 / IOS XE 17.15.3
+#   floor2-sw01  Catalyst 9200L / IOS XE 26.1
+#
+# ポートチャネルの L2 設定は、lag-id と同じ名前のインタフェース (Port-channel1) を device/interface に置き、
+# layer2-interface-config で設定する。メンバーポートには L2 設定を書かない (ポートチャネルの設定を使う)。
+# SVI は Vlan<番号> のインタフェースを device/interface に置き、layer3-interface-config でアドレスを設定する。
+
+network-model:
+  physical-layer:
+    device:
+      - device-id: "wan-rtr01"
+        device-name: "WAN Router"
+        device-type: router
+        vendor: Cisco
+        model: "C8300-1N1S-6T"
+        os-version: "17.15.3"
+        role: border
+        zone: wan-edge
+        interface:
+          - interface-id: "GigabitEthernet0/0/0"
+            description: "to core-sw01 Gi1/0/1"
+            ip-address: "10.255.0.1/30"
+
+      - device-id: "core-sw01"
+        device-name: "Core Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-48P"
+        os-version: "26.1"
+        role: core
+        zone: core
+        location: {site-id: "HQ", building: "A", room: "3F-MDF", rack-id: "Rack-A01", rack-unit: 40}
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "to wan-rtr01 Gi0/0/0"
+            port-type: ethernet-copper
+            ip-address: "10.255.0.2/30"
+          - interface-id: "GigabitEthernet1/0/48"
+            description: "to floor2-sw01 Gi1/1/4"
+            port-type: ethernet-copper
+          - interface-id: "TenGigabitEthernet1/1/1"
+            description: "to floor1-sw01 Te1/1/1"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "TenGigabitEthernet1/1/2"
+            description: "to floor1-sw01 Te1/1/2"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "Port-channel1"
+            description: "to floor1-sw01 Po1"
+            port-type: other
+          - interface-id: "Vlan10"
+            description: "OFFICE-GW"
+            port-type: other
+          - interface-id: "Vlan20"
+            description: "VOICE-GW"
+            port-type: other
+          - interface-id: "Vlan99"
+            description: "MGMT-GW"
+            port-type: other
+          - interface-id: "Vlan120"
+            description: "GUEST-GW"
+            port-type: other
+
+      - device-id: "floor1-sw01"
+        device-name: "1F Access Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-48P"
+        os-version: "17.15.3"
+        role: access
+        zone: floor1
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "SEAT-1F-001"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/2"
+            description: "SEAT-1F-002"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/10"
+            description: "MEETING-1F-A"
+            port-type: ethernet-copper
+          - interface-id: "TenGigabitEthernet1/1/1"
+            description: "to core-sw01 Te1/1/1"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "TenGigabitEthernet1/1/2"
+            description: "to core-sw01 Te1/1/2"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "Port-channel1"
+            description: "to core-sw01 Po1"
+            port-type: other
+          - interface-id: "Vlan99"
+            description: "MGMT"
+            port-type: other
+
+      - device-id: "floor2-sw01"
+        device-name: "2F Access Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9200L-48P-4G"
+        os-version: "26.1"
+        role: access
+        zone: floor2
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "SEAT-2F-001"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/2"
+            description: "SEAT-2F-002"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/1/4"
+            description: "to core-sw01 Gi1/0/48"
+            port-type: ethernet-fiber
+          - interface-id: "Vlan99"
+            description: "MGMT"
+            port-type: other
+
+      - device-id: "dhcp-srv01"
+        device-name: "DHCP Server"
+        device-type: server
+        zone: dc
+        interface:
+          - interface-id: "eth0"
+            ip-address: "10.0.0.10/24"
+
+    physical-connection:
+      - connection-id: "core-sw01__wan-rtr01"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "GigabitEthernet1/0/1"}
+          - {device-id: "wan-rtr01", interface-id: "GigabitEthernet0/0/0"}
+        cable-type: Cat6
+      - connection-id: "core-sw01__floor1-sw01__1"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "TenGigabitEthernet1/1/1", lag-ref: "Port-channel1"}
+          - {device-id: "floor1-sw01", interface-id: "TenGigabitEthernet1/1/1", lag-ref: "Port-channel1"}
+        cable-type: OM4
+      - connection-id: "core-sw01__floor1-sw01__2"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "TenGigabitEthernet1/1/2", lag-ref: "Port-channel1"}
+          - {device-id: "floor1-sw01", interface-id: "TenGigabitEthernet1/1/2", lag-ref: "Port-channel1"}
+        cable-type: OM4
+      - connection-id: "core-sw01__floor2-sw01"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "GigabitEthernet1/0/48"}
+          - {device-id: "floor2-sw01", interface-id: "GigabitEthernet1/1/4"}
+        cable-type: OM4
+
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: "OFFICE"}
+      - {vlan-id: 20, name: "VOICE"}
+      - {vlan-id: 99, name: "MGMT"}
+      - {vlan-id: 120, name: "GUEST"}
+      - {vlan-id: 999, name: "NATIVE-UNUSED"}
+
+    layer2-interface-config:
+      # core-sw01
+      - device-id: "core-sw01"
+        interface-id: "Port-channel1"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/48"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: layer3
+      # floor1-sw01
+      - device-id: "floor1-sw01"
+        interface-id: "Port-channel1"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/2"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/10"
+        l2-mode: access
+        access-vlan: 120
+      # floor2-sw01
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/1/4"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/0/2"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+
+    link-aggregation:
+      - device-id: "core-sw01"
+        lag-id: "Port-channel1"
+        mode: lacp-active
+        member-interface:
+          - interface-id: "TenGigabitEthernet1/1/1"
+          - interface-id: "TenGigabitEthernet1/1/2"
+      - device-id: "floor1-sw01"
+        lag-id: "Port-channel1"
+        mode: lacp-active
+        member-interface:
+          - interface-id: "TenGigabitEthernet1/1/1"
+          - interface-id: "TenGigabitEthernet1/1/2"
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: "office", prefix: "192.168.10.0/24", associated-vlan-id: 10}
+      - {subnet-id: "voice", prefix: "192.168.20.0/24", associated-vlan-id: 20}
+      - {subnet-id: "mgmt", prefix: "192.168.99.0/24", associated-vlan-id: 99}
+      - {subnet-id: "guest", prefix: "192.168.120.0/24", associated-vlan-id: 120}
+      - {subnet-id: "wan-link", prefix: "10.255.0.0/30"}
+
+    layer3-interface-config:
+      - device-id: "core-sw01"
+        interface-id: "Vlan10"
+        addresses: [{ip-address: "192.168.10.1", prefix-length: 24, associated-subnet-id: "office"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "Vlan20"
+        addresses: [{ip-address: "192.168.20.1", prefix-length: 24, associated-subnet-id: "voice"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "Vlan99"
+        addresses: [{ip-address: "192.168.99.1", prefix-length: 24, associated-subnet-id: "mgmt"}]
+      - device-id: "core-sw01"
+        interface-id: "Vlan120"
+        addresses: [{ip-address: "192.168.120.1", prefix-length: 24, associated-subnet-id: "guest"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        addresses: [{ip-address: "10.255.0.2", prefix-length: 30, associated-subnet-id: "wan-link"}]
+
+    static-route:
+      - device-id: "core-sw01"
+        destination-prefix: "0.0.0.0/0"
+        next-hop: "10.255.0.1"
+
+  management:
+    management-vlan: 99
+    device-management:
+      - device-id: "floor1-sw01"
+        management-ip-address: "192.168.99.11"
+        management-prefix-length: 24
+        management-gateway: "192.168.99.1"
+        in-band-interface-id: "Vlan99"
+      - device-id: "floor2-sw01"
+        management-ip-address: "192.168.99.12"
+        management-prefix-length: 24
+        management-gateway: "192.168.99.1"
+        in-band-interface-id: "Vlan99"
+
+  services:
+    ntp:
+      server:
+        - {address: "10.0.0.123", prefer: true}
+        - {address: "10.0.0.124"}

@@ -1,0 +1,65 @@
+submodule iida-network-model-services {
+  yang-version 1.1;
+  belongs-to iida-network-model {
+    prefix "nnm";
+  }
+
+  import ietf-inet-types {
+    prefix "inet";
+  }
+
+  description
+    "Network services used by devices (common settings that are not part of the
+     topology): currently NTP. Settings under services/ntp apply to every device;
+     services/device-services/ntp replaces them for a single device.";
+
+  // ===========================================================================
+  // Common Groupings
+  // ===========================================================================
+  grouping ntp-servers {
+    list server {
+      key "address";
+      ordered-by user;
+      description "NTP servers to synchronize with.";
+      leaf address {
+        type inet:ip-address;
+        description "IP address of the NTP server.";
+      }
+      leaf prefer {
+        type boolean;
+        default "false";
+        description "Prefer this server over the others.";
+      }
+    }
+  }
+
+  // ===========================================================================
+  // Services
+  // ===========================================================================
+  grouping services-group {
+    container services {
+      description "Network services (NTP, ...) used by the devices.";
+
+      container ntp {
+        description "NTP servers used by every device unless overridden per device.";
+        uses ntp-servers;
+      }
+
+      list device-services {
+        key "device-id";
+        description "Per-device service settings that replace the network-wide ones.";
+        leaf device-id {
+          type leafref {
+            path "../../../physical-layer/device/device-id";
+          }
+          description "Device these settings apply to.";
+        }
+        container ntp {
+          presence "Use these NTP servers instead of services/ntp.";
+          description "NTP servers for this device (replaces services/ntp).";
+          uses ntp-servers;
+        }
+      }
+    } // end services
+  } // end services-group
+}

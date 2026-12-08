@@ -7,14 +7,21 @@ module iida-network-model {
   include iida-network-model-l2;
   include iida-network-model-l3;
   include iida-network-model-mgmt;
+  include iida-network-model-services;
 
   organization "IIDA Inc.";
   contact "takamitsu iida";
   description
     "A concise YANG model for representing network topology across physical, Layer 2, and Layer 3.
-     Composed from submodules: physical, l2, l3, mgmt.
+     Composed from submodules: physical, l2, l3, mgmt, services.
      Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat.";
 
+  revision "2026-12-08" {
+    description "Add inputs needed to generate device configurations:
+                 layer2-interface-config/voice-vlan (IP phone ports),
+                 layer3-interface-config/dhcp-relay-address (DHCP relay), and
+                 the services submodule (network-wide and per-device NTP servers).";
+  }
   revision "2026-08-06" {
     description "Refactor: split monolithic module into submodules (physical, l2, l3, mgmt).
                  Schema tree is unchanged; only file structure was reorganized.";
@@ -51,5 +58,6 @@ module iida-network-model {
     uses layer2-layer-group;
     uses layer3-layer-group;
     uses management-group;
+    uses services-group;
   }
 }
