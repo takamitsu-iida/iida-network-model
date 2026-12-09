@@ -1,0 +1,91 @@
+module iida-network-srv6 {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-srv6";
+  prefix "nsrv6";
+
+  import ietf-inet-types {
+    prefix "inet";
+  }
+  import iida-network-model {
+    prefix "nnm";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "SRv6 (Segment Routing over IPv6) extension for iida-network-model.
+     Adds per-device SRv6 locators (uSID), the encapsulation source address,
+     and the locators used by IS-IS (underlay) and by BGP for L3VPN service
+     SIDs (VPNv4/VPNv6 and per-VRF address families).
+
+     Platform limits (for example the supported uSID formats and the number
+     of locators) are not part of the model; tools check them against the
+     platform documentation.";
+
+  revision "2026-12-09" {
+    description "Initial version: locators, encapsulation source address,
+                 IS-IS and BGP locator assignment.";
+  }
+
+  augment "/nnm:network-model/nnm:layer3-layer/nnm:routing-config" {
+    description "SRv6 settings of a device.";
+    container srv6 {
+      presence "SRv6 is enabled on this device.";
+      description "SRv6 configuration for this device.";
+
+      list locator {
+        key "name";
+        min-elements 1;
+        description "SRv6 locators of this device.";
+        leaf name {
+          type string {
+            length "1..64";
+            pattern '[a-zA-Z0-9_-]+';
+          }
+          description "Locator name.";
+        }
+        leaf prefix {
+          type inet:ipv6-prefix;
+          mandatory true;
+          description
+            "Locator prefix (uSID block + node ID), e.g. fcbb:bb00:1::/48
+             for the f3216 format.";
+        }
+        leaf format {
+          type enumeration {
+            enum "usid-f3216" {
+              description "uSID with a 32-bit block and 16-bit IDs.";
+            }
+          }
+          default "usid-f3216";
+          description "SID format of the locator.";
+        }
+      }
+
+      leaf encapsulation-source-address {
+        type inet:ipv6-address;
+        description
+          "Source address of SRv6-encapsulated packets (default: the device
+           loopback, physical-layer/device/loopback).";
+      }
+
+      leaf isis-locator {
+        type leafref {
+          path "../locator/name";
+        }
+        description
+          "Locator advertised by the device's IS-IS process
+           (routing-config/isis) in the IPv6 unicast address family.";
+      }
+
+      leaf bgp-locator {
+        type leafref {
+          path "../locator/name";
+        }
+        description
+          "Locator from which BGP allocates L3VPN service SIDs (per VRF) for
+           the VPNv4/VPNv6 address families and the VRF address families.";
+      }
+    }
+  }
+}

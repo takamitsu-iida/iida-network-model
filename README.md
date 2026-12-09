@@ -21,6 +21,7 @@ iida-network-model/
 ├── iida-network-acl.yang
 ├── iida-network-nat.yang
 ├── iida-network-qos.yang
+├── iida-network-srv6.yang          # SRv6 (ロケーター・IS-IS / BGP のロケーター)
 ├── examples/                        # サンプル YAML トポロジーファイル
 ├── tools/
 │   ├── validate_yang.py             # YAML トポロジーバリデーター

@@ -1,0 +1,207 @@
+# SRv6 の小規模な検証環境の例 — Catalyst 8000V 3 台 (PE 2 台 + P 1 台の三角形) と CE 2 台
+#
+# configbrain2 の入力の例 (台帳 c8000v-iosxe1718: Catalyst 8000V / IOS XE 17.18)。
+#   下回り : コアのリンクと Loopback0 は IPv6 だけ。IS-IS (IPv6、level-2-only) で経路を交換し、
+#            各ルータの SRv6 ロケーター (uSID f3216、/48) を IS-IS で広告する
+#   L3VPN  : PE1・PE2 の間の iBGP (Loopback0 どうし) で VPNv4 / VPNv6 を交換し、
+#            VRF CUST-A のサービス SID は各 PE のロケーターから VRF ごとに割り当てる
+#   顧客側 : CE は VRF のインタフェースの接続サブネットにだけ置く (CE との BGP・VRF の静的経路は無い)
+#
+#           CE1                         CE2
+#            | Gi4 (VRF CUST-A)          | Gi4 (VRF CUST-A)
+#           PE1 ---------Gi3---Gi3----- PE2
+#            Gi2 \                     / Gi2
+#                 \ Gi2           Gi3 /
+#                  ------- P1 --------
+
+network-model:
+  physical-layer:
+    device:
+      - device-id: "PE1"
+        device-name: "PE1"
+        device-type: router
+        vendor: Cisco
+        model: "C8000V"
+        os-version: "17.18.1a"
+        role: border
+        loopback: "2001:db8:ffff::1/128"
+        interface:
+          - {interface-id: "GigabitEthernet2", description: "to P1 Gi2", port-type: ethernet}
+          - {interface-id: "GigabitEthernet3", description: "to PE2 Gi3", port-type: ethernet}
+          - {interface-id: "GigabitEthernet4", description: "to CE1 (VRF CUST-A)", port-type: ethernet}
+
+      - device-id: "PE2"
+        device-name: "PE2"
+        device-type: router
+        vendor: Cisco
+        model: "C8000V"
+        os-version: "17.18.1a"
+        role: border
+        loopback: "2001:db8:ffff::2/128"
+        interface:
+          - {interface-id: "GigabitEthernet2", description: "to P1 Gi3", port-type: ethernet}
+          - {interface-id: "GigabitEthernet3", description: "to PE1 Gi3", port-type: ethernet}
+          - {interface-id: "GigabitEthernet4", description: "to CE2 (VRF CUST-A)", port-type: ethernet}
+
+      - device-id: "P1"
+        device-name: "P1"
+        device-type: router
+        vendor: Cisco
+        model: "C8000V"
+        os-version: "17.18.1a"
+        role: core
+        loopback: "2001:db8:ffff::3/128"
+        interface:
+          - {interface-id: "GigabitEthernet2", description: "to PE1 Gi2", port-type: ethernet}
+          - {interface-id: "GigabitEthernet3", description: "to PE2 Gi2", port-type: ethernet}
+
+      - device-id: "CE1"
+        device-name: "CE1"
+        device-type: host
+        interface:
+          - {interface-id: "eth0", description: "to PE1 Gi4", port-type: ethernet}
+
+      - device-id: "CE2"
+        device-name: "CE2"
+        device-type: host
+        interface:
+          - {interface-id: "eth0", description: "to PE2 Gi4", port-type: ethernet}
+
+    physical-connection:
+      - connection-id: "PE1-P1"
+        endpoint:
+          - {device-id: "PE1", interface-id: "GigabitEthernet2"}
+          - {device-id: "P1", interface-id: "GigabitEthernet2"}
+      - connection-id: "PE2-P1"
+        endpoint:
+          - {device-id: "PE2", interface-id: "GigabitEthernet2"}
+          - {device-id: "P1", interface-id: "GigabitEthernet3"}
+      - connection-id: "PE1-PE2"
+        endpoint:
+          - {device-id: "PE1", interface-id: "GigabitEthernet3"}
+          - {device-id: "PE2", interface-id: "GigabitEthernet3"}
+      - connection-id: "PE1-CE1"
+        endpoint:
+          - {device-id: "PE1", interface-id: "GigabitEthernet4"}
+          - {device-id: "CE1", interface-id: "eth0"}
+      - connection-id: "PE2-CE2"
+        endpoint:
+          - {device-id: "PE2", interface-id: "GigabitEthernet4"}
+          - {device-id: "CE2", interface-id: "eth0"}
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: "core-pe1-p1", prefix: "2001:db8:0:13::/64", description: "PE1-P1"}
+      - {subnet-id: "core-pe2-p1", prefix: "2001:db8:0:23::/64", description: "PE2-P1"}
+      - {subnet-id: "core-pe1-pe2", prefix: "2001:db8:0:12::/64", description: "PE1-PE2"}
+      - {subnet-id: "cust-a-site1-v4", prefix: "192.168.1.0/24", description: "CUST-A site 1"}
+      - {subnet-id: "cust-a-site1-v6", prefix: "2001:db8:a:1::/64", description: "CUST-A site 1"}
+      - {subnet-id: "cust-a-site2-v4", prefix: "192.168.2.0/24", description: "CUST-A site 2"}
+      - {subnet-id: "cust-a-site2-v6", prefix: "2001:db8:a:2::/64", description: "CUST-A site 2"}
+
+    vrf:
+      - name: "CUST-A"
+        description: "Customer A L3VPN"
+        address-family: [ipv4-unicast, ipv6-unicast]
+        route-target-import: ["65000:100"]
+        route-target-export: ["65000:100"]
+        device:
+          - {device-id: "PE1", rd: "65000:101"}
+          - {device-id: "PE2", rd: "65000:102"}
+
+    layer3-interface-config:
+      # コア (IPv6 だけ、IS-IS は point-to-point)
+      - device-id: "PE1"
+        interface-id: "GigabitEthernet2"
+        addresses: [{ip-address: "2001:db8:0:13::1", prefix-length: 64, associated-subnet-id: "core-pe1-p1"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      - device-id: "PE1"
+        interface-id: "GigabitEthernet3"
+        addresses: [{ip-address: "2001:db8:0:12::1", prefix-length: 64, associated-subnet-id: "core-pe1-pe2"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      - device-id: "PE2"
+        interface-id: "GigabitEthernet2"
+        addresses: [{ip-address: "2001:db8:0:23::2", prefix-length: 64, associated-subnet-id: "core-pe2-p1"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      - device-id: "PE2"
+        interface-id: "GigabitEthernet3"
+        addresses: [{ip-address: "2001:db8:0:12::2", prefix-length: 64, associated-subnet-id: "core-pe1-pe2"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      - device-id: "P1"
+        interface-id: "GigabitEthernet2"
+        addresses: [{ip-address: "2001:db8:0:13::3", prefix-length: 64, associated-subnet-id: "core-pe1-p1"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      - device-id: "P1"
+        interface-id: "GigabitEthernet3"
+        addresses: [{ip-address: "2001:db8:0:23::3", prefix-length: 64, associated-subnet-id: "core-pe2-p1"}]
+        routing: {isis-enabled: true, isis-network-type: point-to-point}
+      # 顧客側 (VRF CUST-A、デュアルスタック)
+      - device-id: "PE1"
+        interface-id: "GigabitEthernet4"
+        vrf: "CUST-A"
+        addresses:
+          - {ip-address: "192.168.1.1", prefix-length: 24, associated-subnet-id: "cust-a-site1-v4"}
+          - {ip-address: "2001:db8:a:1::1", prefix-length: 64, associated-subnet-id: "cust-a-site1-v6"}
+      - device-id: "PE2"
+        interface-id: "GigabitEthernet4"
+        vrf: "CUST-A"
+        addresses:
+          - {ip-address: "192.168.2.1", prefix-length: 24, associated-subnet-id: "cust-a-site2-v4"}
+          - {ip-address: "2001:db8:a:2::1", prefix-length: 64, associated-subnet-id: "cust-a-site2-v6"}
+
+    host-config:
+      - {device-id: "CE1", primary-ip-address: "192.168.1.10", primary-prefix-length: 24,
+         default-gateway: "192.168.1.1", associated-subnet-id: "cust-a-site1-v4"}
+      - {device-id: "CE2", primary-ip-address: "192.168.2.10", primary-prefix-length: 24,
+         default-gateway: "192.168.2.1", associated-subnet-id: "cust-a-site2-v4"}
+
+    routing-config:
+      - device-id: "PE1"
+        router-id: "10.255.0.1"          # BGP のルータ ID (32 ビット。IPv6 だけのルータでも要る)
+        isis: {tag: "CORE", net: "49.0001.0000.0000.0001.00", is-type: level-2-only, address-family: [ipv6-unicast]}
+        srv6:
+          locator: [{name: "MAIN", prefix: "fcbb:bb00:1::/48", format: usid-f3216}]
+          isis-locator: "MAIN"
+          bgp-locator: "MAIN"
+        bgp:
+          local-asn: 65000
+          neighbor:
+            - neighbor-address: "2001:db8:ffff::2"
+              peer-asn: 65000
+              description: "PE2 (iBGP, VPNv4/VPNv6 over SRv6)"
+              update-source: "Loopback0"
+              address-family: [vpnv4-unicast, vpnv6-unicast]
+          vrf:
+            - {vrf: "CUST-A", address-family: [ipv4-unicast, ipv6-unicast], redistribute-connected: true}
+
+      - device-id: "PE2"
+        router-id: "10.255.0.2"
+        isis: {tag: "CORE", net: "49.0001.0000.0000.0002.00", is-type: level-2-only, address-family: [ipv6-unicast]}
+        srv6:
+          locator: [{name: "MAIN", prefix: "fcbb:bb00:2::/48", format: usid-f3216}]
+          isis-locator: "MAIN"
+          bgp-locator: "MAIN"
+        bgp:
+          local-asn: 65000
+          neighbor:
+            - neighbor-address: "2001:db8:ffff::1"
+              peer-asn: 65000
+              description: "PE1 (iBGP, VPNv4/VPNv6 over SRv6)"
+              update-source: "Loopback0"
+              address-family: [vpnv4-unicast, vpnv6-unicast]
+          vrf:
+            - {vrf: "CUST-A", address-family: [ipv4-unicast, ipv6-unicast], redistribute-connected: true}
+
+      - device-id: "P1"
+        router-id: "10.255.0.3"
+        isis: {tag: "CORE", net: "49.0001.0000.0000.0003.00", is-type: level-2-only, address-family: [ipv6-unicast]}
+        srv6:
+          locator: [{name: "MAIN", prefix: "fcbb:bb00:3::/48", format: usid-f3216}]
+          isis-locator: "MAIN"
+
+    bgp-session:
+      - session-id: "PE1-PE2-vpn"
+        type: ibgp
+        endpoint:
+          - {device-id: "PE1"}
+          - {device-id: "PE2"}

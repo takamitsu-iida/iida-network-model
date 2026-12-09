@@ -177,18 +177,31 @@ module: iida-network-model
      |  |  |  +--rw ip-address              inet:ip-address
      |  |  |  +--rw prefix-length?          uint8
      |  |  |  +--rw associated-subnet-id?   -> ../../../ip-subnet/subnet-id
+     |  |  +--rw vrf?                  -> ../../vrf/name
      |  |  +--rw ip-routing-enabled?   boolean
      |  |  +--rw dhcp-relay-address*   inet:ip-address
      |  |  +--rw routing
-     |  |     +--rw ospf-area?   string
+     |  |     +--rw ospf-area?           string
+     |  |     +--rw isis-enabled?        boolean
+     |  |     +--rw isis-network-type?   enumeration
+     |  |     +--rw isis-metric?         uint32
      |  +--rw host-config* [device-id]
      |  |  +--rw device-id                -> ../../../physical-layer/device/device-id
      |  |  +--rw primary-ip-address?      inet:ip-address
      |  |  +--rw primary-prefix-length?   uint8
      |  |  +--rw default-gateway?         inet:ip-address
      |  |  +--rw associated-subnet-id?    -> ../../ip-subnet/subnet-id
+     |  +--rw vrf* [name]
+     |  |  +--rw name                   string
+     |  |  +--rw description?           string
+     |  |  +--rw address-family*        enumeration
+     |  |  +--rw route-target-import*   route-target
+     |  |  +--rw route-target-export*   route-target
+     |  |  +--rw device* [device-id]
+     |  |     +--rw device-id    -> ../../../../physical-layer/device/device-id
+     |  |     +--rw rd           route-distinguisher
      |  +--rw static-route* [device-id destination-prefix next-hop]
-     |  |  +--rw device-id?                 -> ../../../physical-layer/device/device-id
+     |  |  +--rw device-id                  -> ../../../physical-layer/device/device-id
      |  |  +--rw destination-prefix         inet:ip-prefix
      |  |  +--rw next-hop                   inet:ip-address
      |  |  +--rw administrative-distance?   uint8
@@ -220,18 +233,29 @@ module: iida-network-model
      |  |  |  |  +--rw import-policy?   -> ../../../../route-policy/name
      |  |  |  |  +--rw export-policy?   -> ../../../../route-policy/name
      |  |  |  +--rw neighbor* [neighbor-address]
-     |  |  |     +--rw neighbor-address    inet:ip-address
-     |  |  |     +--rw peer-asn?           uint32
-     |  |  |     +--rw peer-group?         -> ../../peer-group/name
-     |  |  |     +--rw description?        string
-     |  |  |     +--rw address-family*     enumeration
-     |  |  |     +--rw import-policy?      -> ../../../../route-policy/name
-     |  |  |     +--rw export-policy?      -> ../../../../route-policy/name
+     |  |  |  |  +--rw neighbor-address    inet:ip-address
+     |  |  |  |  +--rw peer-asn?           uint32
+     |  |  |  |  +--rw peer-group?         -> ../../peer-group/name
+     |  |  |  |  +--rw description?        string
+     |  |  |  |  +--rw update-source?      string
+     |  |  |  |  +--rw address-family*     enumeration
+     |  |  |  |  +--rw import-policy?      -> ../../../../route-policy/name
+     |  |  |  |  +--rw export-policy?      -> ../../../../route-policy/name
+     |  |  |  +--rw vrf* [vrf]
+     |  |  |     +--rw vrf                       -> ../../../../vrf/name
+     |  |  |     +--rw address-family*           enumeration
+     |  |  |     +--rw redistribute-connected?   boolean
      |  |  +--rw ospf!
      |  |  |  +--rw process-id?   string
      |  |  |  +--rw area* [area-id]
      |  |  |     +--rw area-id      string
      |  |  |     +--rw area-type?   enumeration
+     |  |  +--rw isis!
+     |  |  |  +--rw tag?                string
+     |  |  |  +--rw net                 isis-net
+     |  |  |  +--rw is-type?            enumeration
+     |  |  |  +--rw address-family*     enumeration
+     |  |  |  +--rw passive-loopback?   boolean
      |  |  +--rw redistribution* [source-protocol destination-protocol]
      |  |     +--rw source-protocol         enumeration
      |  |     +--rw destination-protocol    enumeration
@@ -298,7 +322,11 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 ### `layer3-layer/routing-config`
 
-デバイス単位の BGP・OSPF 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。
+デバイス単位の BGP・OSPF・IS-IS 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。L3VPN は `neighbor/address-family` の `vpnv4-unicast`/`vpnv6-unicast` と、VRF ごとのアドレスファミリー `bgp/vrf` で書きます。IS-IS は `isis` (NET 必須) に置き、参加するインタフェースは `layer3-interface-config/routing/isis-enabled` で指定します。SRv6 (独立モジュール `iida-network-srv6`) は `routing-config/srv6` に augment され、ロケーターと、IS-IS・BGP がそれぞれ使うロケーターを持ちます (例 `examples/sample_srv6_lab.yaml`)。
+
+### `layer3-layer/vrf`
+
+VRF を定義します。ルートターゲット (`route-target-import`/`route-target-export`) とアドレスファミリーはネットワーク全体で 1 つ、ルート識別子 `rd` は VRF を置く機器 (`device[device-id]`) ごとに持ちます。インタフェースは `layer3-interface-config/vrf` で VRF に入れます。
 
 ### `management`
 
@@ -322,7 +350,7 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-09   | `management/device-management/out-of-band/gateway` (OOB 管理のデフォルトゲートウェイ)、`services/syslog` と `services/device-services/syslog` (syslog サーバと送る重大度) を追加 |
+| 2026-12-09   | `layer3-layer/vrf` (RT と機器ごとの RD) と `layer3-interface-config/vrf`、`routing-config/isis` (NET・is-type・アドレスファミリー) とインタフェースの IS-IS (`routing/isis-enabled`・`isis-network-type`・`isis-metric`)、BGP の `neighbor/update-source`・`vpnv4-unicast`/`vpnv6-unicast`・VRF のアドレスファミリー (`bgp/vrf`)、独立モジュール `iida-network-srv6` (ロケーター・encapsulation の送信元・IS-IS / BGP が使うロケーター) を追加。`management/device-management/out-of-band/gateway` (OOB 管理のデフォルトゲートウェイ)、`services/syslog` と `services/device-services/syslog` (syslog サーバと送る重大度) を追加 |
 | 2026-12-08   | `layer2-interface-config/voice-vlan`、`layer3-interface-config/dhcp-relay-address`、`services` サブモジュール (全体・機器ごとの NTP サーバ) を追加。`bgp-session/endpoint/device-id` の leafref のパスの誤りを修正 (pyang --strict が通るように) |
 | 2026-07-17   | IPv6 対応 (`inet:ip-address`/`ip-prefix` へ一般化)、LAG/MLAG 追加、VRRP/HSRP/GLBP 追加、BGP/OSPF/再配送追加、`management` コンテナ追加、`port-type` ラベル修正 |
 | 2026-07-01   | `device` に `asn`/`loopback` 追加、`interface` に `ip-address` 追加、`physical-connection` エンドポイントをリスト化 (IP CLOS 対応)                             |
@@ -362,13 +390,15 @@ yang/
 ├── iida-network-model-physical.yang     # 物理層: device, interface, physical-connection
 ├── iida-network-model-l2.yang           # L2: vlan, link-aggregation, layer2-interface-config
 ├── iida-network-model-l3.yang           # L3: ip-subnet, layer3-interface-config, routing-config,
-│                                        #     host-config, static-route, first-hop-redundancy, route-policy
+│                                        #     host-config, static-route, first-hop-redundancy, route-policy,
+│                                        #     vrf (routing-config に isis・bgp の VPN)
 ├── iida-network-model-mgmt.yang         # 管理プレーン: management-vlan, device-management, OOB
 │
 └── # ── 独立モジュール（augment でコアモデルへ拡張）─────────────────
     iida-network-acl.yang                # ACL: アクセスリスト・通信フィルタ（任意）
     iida-network-qos.yang                # QoS: 帯域制御・ポリシーマップ（任意）
     iida-network-nat.yang                # NAT: アドレス変換・PAT（任意）
+    iida-network-srv6.yang               # SRv6: ロケーター・encapsulation・IS-IS / BGP のロケーター（任意）
 ```
 
 ---
@@ -391,6 +421,7 @@ yang/
 | `iida-network-acl.yang` | `.../layer3-interface-config` | ACL 名・ACE（permit/deny、src/dst prefix、プロトコル）、ingress/egress 適用 |
 | `iida-network-qos.yang` | `.../layer3-interface-config`, `.../device` | ポリシーマップ、クラスマップ、シェーピング/ポリシング、マーキング |
 | `iida-network-nat.yang` | `.../device`, `.../layer3-interface-config` | NAT プール、スタティック NAT、ダイナミック NAT、PAT、inside/outside 指定 |
+| `iida-network-srv6.yang` | `.../layer3-layer/routing-config` | SRv6 のロケーター (uSID f3216)、encapsulation の送信元アドレス、IS-IS が広告するロケーター・BGP が L3VPN の SID を割り当てるロケーター |
 
 ---
 
@@ -432,13 +463,15 @@ python3 -m pyang --strict -p yang yang/iida-network-model.yang yang/iida-network
 python3 -m pyang --strict -p yang yang/iida-network-model.yang \
     yang/iida-network-acl.yang \
     yang/iida-network-qos.yang \
-    yang/iida-network-nat.yang
+    yang/iida-network-nat.yang \
+    yang/iida-network-srv6.yang
 
 # ツリー表示（全モジュール展開）
 python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
     yang/iida-network-acl.yang \
     yang/iida-network-qos.yang \
-    yang/iida-network-nat.yang
+    yang/iida-network-nat.yang \
+    yang/iida-network-srv6.yang
 ```
 
 ---
@@ -466,6 +499,7 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
 | 2-2 | `iida-network-qos.yang` 作成（QoS + augment） | [x] |
 | 2-3 | `iida-network-nat.yang` 作成（NAT + augment） | [x] |
 | 2-4 | 各拡張モジュールの pyang 検証 | [x] |
+| 2-5 | `iida-network-srv6.yang` 作成（SRv6 + augment） | [x] |
 
 ---
 

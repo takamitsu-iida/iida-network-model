@@ -9,8 +9,35 @@ submodule iida-network-model-l3 {
   }
 
   description
-    "Layer 3 definitions: IP subnets, interface addressing, static routes,
-     first-hop redundancy, route policies, and dynamic routing (BGP/OSPF).";
+    "Layer 3 definitions: IP subnets, interface addressing, VRFs, static
+     routes, first-hop redundancy, route policies, and dynamic routing
+     (BGP/OSPF/IS-IS).";
+
+  // ===========================================================================
+  // Types
+  // ===========================================================================
+  typedef route-distinguisher {
+    type string {
+      pattern '[0-9]+:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+';
+    }
+    description "Route distinguisher (ASN:nn or IPv4-address:nn).";
+  }
+
+  typedef route-target {
+    type string {
+      pattern '[0-9]+:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+';
+    }
+    description "Route target extended community (ASN:nn or IPv4-address:nn).";
+  }
+
+  typedef isis-net {
+    type string {
+      pattern '[0-9a-fA-F]{2}(\.[0-9a-fA-F]{4}){3,9}\.00';
+    }
+    description
+      "IS-IS Network Entity Title (area + system ID + NSEL 00),
+       e.g. 49.0001.0000.0000.0001.00.";
+  }
 
   // ===========================================================================
   // Layer 3
@@ -79,6 +106,14 @@ submodule iida-network-model-l3 {
             description "Optional: Reference to the IP subnet this address belongs to.";
           }
         }
+        leaf vrf {
+          type leafref {
+            path "../../vrf/name";
+          }
+          description
+            "VRF this interface belongs to (vrf forwarding). Omit for the
+             global routing table.";
+        }
         leaf ip-routing-enabled {
           type boolean;
           default "true";
@@ -96,6 +131,27 @@ submodule iida-network-model-l3 {
           leaf ospf-area {
             type string;
             description "OSPF area ID configured on this interface (e.g., '0.0.0.0', '1').";
+          }
+          leaf isis-enabled {
+            type boolean;
+            default "false";
+            description
+              "Whether this interface runs the device's IS-IS process
+               (routing-config/isis) for the address families it enables.";
+          }
+          leaf isis-network-type {
+            type enumeration {
+              enum "broadcast";
+              enum "point-to-point";
+            }
+            default "point-to-point";
+            description "IS-IS circuit type of this interface.";
+          }
+          leaf isis-metric {
+            type uint32 {
+              range "1..16777214";
+            }
+            description "IS-IS wide metric of this interface (default: the device's default).";
           }
         }
       }
@@ -129,6 +185,54 @@ submodule iida-network-model-l3 {
           }
           mandatory false;
           description "Optional: Reference to the IP subnet this host belongs to.";
+        }
+      }
+
+      list vrf {
+        key "name";
+        description
+          "VPN routing and forwarding instances. Route targets are network-wide;
+           the route distinguisher is set per device that hosts the VRF.";
+        leaf name {
+          type string {
+            length "1..32";
+            pattern '[a-zA-Z0-9_.-]+';
+          }
+          description "VRF name.";
+        }
+        leaf description {
+          type string;
+          description "Description of the VRF.";
+        }
+        leaf-list address-family {
+          type enumeration {
+            enum "ipv4-unicast";
+            enum "ipv6-unicast";
+          }
+          description "Address families enabled in the VRF.";
+        }
+        leaf-list route-target-import {
+          type route-target;
+          description "Route targets imported into the VRF.";
+        }
+        leaf-list route-target-export {
+          type route-target;
+          description "Route targets attached to routes exported from the VRF.";
+        }
+        list device {
+          key "device-id";
+          description "Devices (PE routers) on which this VRF is configured.";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "Device hosting the VRF.";
+          }
+          leaf rd {
+            type route-distinguisher;
+            mandatory true;
+            description "Route distinguisher of the VRF on this device.";
+          }
         }
       }
 
@@ -322,10 +426,20 @@ submodule iida-network-model-l3 {
               type string;
               description "Neighbor description.";
             }
+            leaf update-source {
+              type string {
+                pattern '[a-zA-Z0-9_./-]+';
+              }
+              description
+                "Interface whose address sources the BGP session
+                 (e.g. Loopback0 for iBGP between loopbacks).";
+            }
             leaf-list address-family {
               type enumeration {
                 enum "ipv4-unicast";
                 enum "ipv6-unicast";
+                enum "vpnv4-unicast";
+                enum "vpnv6-unicast";
                 enum "l2vpn-evpn";
               }
               description "Address families negotiated with this neighbor.";
@@ -341,6 +455,28 @@ submodule iida-network-model-l3 {
                 path "../../../../route-policy/name";
               }
               description "Outbound route policy (overrides peer-group).";
+            }
+          }
+          list vrf {
+            key "vrf";
+            description "Per-VRF BGP address families (address-family ipv4/ipv6 vrf).";
+            leaf vrf {
+              type leafref {
+                path "../../../../vrf/name";
+              }
+              description "VRF of these address families.";
+            }
+            leaf-list address-family {
+              type enumeration {
+                enum "ipv4-unicast";
+                enum "ipv6-unicast";
+              }
+              description "Address families of the VRF carried in BGP.";
+            }
+            leaf redistribute-connected {
+              type boolean;
+              default "true";
+              description "Advertise the VRF's connected subnets into BGP.";
             }
           }
         }
@@ -368,6 +504,48 @@ submodule iida-network-model-l3 {
               default "standard";
               description "Area type.";
             }
+          }
+        }
+
+        container isis {
+          presence "IS-IS is enabled on this device.";
+          description
+            "IS-IS configuration for this device. Interfaces join it with
+             layer3-interface-config/routing/isis-enabled.";
+          leaf tag {
+            type string {
+              length "1..32";
+              pattern '[a-zA-Z0-9_-]+';
+            }
+            description "IS-IS process tag (router isis <tag>).";
+          }
+          leaf net {
+            type isis-net;
+            mandatory true;
+            description "Network Entity Title of this device.";
+          }
+          leaf is-type {
+            type enumeration {
+              enum "level-1";
+              enum "level-2-only";
+              enum "level-1-2";
+            }
+            default "level-2-only";
+            description "IS-IS levels this device participates in.";
+          }
+          leaf-list address-family {
+            type enumeration {
+              enum "ipv4-unicast";
+              enum "ipv6-unicast";
+            }
+            description "Address families routed by IS-IS (default: ipv6-unicast).";
+          }
+          leaf passive-loopback {
+            type boolean;
+            default "true";
+            description
+              "Advertise the device loopback (physical-layer/device/loopback)
+               in IS-IS as a passive interface.";
           }
         }
 

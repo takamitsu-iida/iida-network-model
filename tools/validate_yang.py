@@ -31,13 +31,20 @@ LAG_MODE     = {"static","lacp-active","lacp-passive"}
 LACP_RATE    = {"slow","fast"}
 FHR_PROTO    = {"vrrp","hsrp","glbp"}
 RT_ACTION    = {"permit","deny"}
-BGP_AF       = {"ipv4-unicast","ipv6-unicast","l2vpn-evpn"}
+BGP_AF       = {"ipv4-unicast","ipv6-unicast","vpnv4-unicast","vpnv6-unicast","l2vpn-evpn"}
+UNICAST_AF   = {"ipv4-unicast","ipv6-unicast"}
+ISIS_TYPE    = {"level-1","level-2-only","level-1-2"}
+ISIS_NETTYPE = {"broadcast","point-to-point"}
+SRV6_FORMAT  = {"usid-f3216"}
 OSPF_AREA_T  = {"standard","stub","nssa"}
 REDIST_SRC   = {"connected","static","ospf","bgp","rip"}
 REDIST_DST   = {"ospf","bgp"}
 
 RE_DEVICE_ID = re.compile(r'^[a-zA-Z0-9_-]+$')
 RE_IF_ID     = re.compile(r'^[a-zA-Z0-9_./-]+$')
+RE_RD_RT     = re.compile(r'^(?:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+):[0-9]+$')
+RE_ISIS_NET  = re.compile(r'^[0-9a-fA-F]{2}(?:\.[0-9a-fA-F]{4}){3,9}\.00$')
+RE_NAME      = re.compile(r'^[a-zA-Z0-9_.-]+$')
 
 
 # ── helper ────────────────────────────────────────────────────────────────────
@@ -379,6 +386,15 @@ class Validator:
                     self.chk_uint(addr["prefix-length"], 0, 128, f"{ap}.prefix-length")
                 if "associated-subnet-id" in addr:
                     self.chk_subnet_ref(addr["associated-subnet-id"], f"{ap}.associated-subnet-id")
+            if "vrf" in l3if and l3if["vrf"] not in self.vrf_names:
+                self.err(f"{p}.vrf: leafref to unknown vrf {l3if['vrf']!r}")
+            rt_ = _dict(l3if.get("routing"))
+            if "isis-network-type" in rt_:
+                self.chk_enum(rt_["isis-network-type"], ISIS_NETTYPE, f"{p}.routing.isis-network-type")
+            if "isis-metric" in rt_:
+                self.chk_uint(rt_["isis-metric"], 1, 16777214, f"{p}.routing.isis-metric")
+            if rt_.get("isis-enabled") is True and did and not _dict(self.rc_by_dev.get(did, {})).get("isis"):
+                self.err(f"{p}.routing.isis-enabled: device {did!r} has no routing-config/isis")
             relays = _list(l3if.get("dhcp-relay-address"))
             for j, ra in enumerate(relays):
                 self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")
@@ -414,6 +430,37 @@ class Validator:
                 self.chk_ip_address(hc["default-gateway"], f"{p}.default-gateway")
             if "associated-subnet-id" in hc:
                 self.chk_subnet_ref(hc["associated-subnet-id"], f"{p}.associated-subnet-id")
+
+        # vrf
+        seen_vrf: set[str] = set()
+        for i, vrf in enumerate(_list(l3.get("vrf"))):
+            name = vrf.get("name")
+            p = f"layer3-layer.vrf[{name if name is not None else i}]"
+            if not isinstance(name, str) or not 1 <= len(name) <= 32 or not RE_NAME.match(name):
+                self.err(f"{p}: 'name' must be 1..32 characters of [a-zA-Z0-9_.-]")
+            elif name in seen_vrf:
+                self.err(f"{p}: duplicate name {name!r}")
+            seen_vrf.add(str(name))
+            for af in _list(vrf.get("address-family")):
+                self.chk_enum(af, UNICAST_AF, f"{p}.address-family[]")
+            for k in ("route-target-import", "route-target-export"):
+                for rt_ in _list(vrf.get(k)):
+                    self.chk_pattern(str(rt_), RE_RD_RT, f"{p}.{k}[]")
+            seen_vd: set[str] = set()
+            for j, vd in enumerate(_list(vrf.get("device"))):
+                vdid = vd.get("device-id")
+                vp = f"{p}.device[{vdid if vdid is not None else j}]"
+                if not vdid:
+                    self.err(f"{vp}: missing required key 'device-id'")
+                    continue
+                if vdid in seen_vd:
+                    self.err(f"{vp}: duplicate device-id {vdid!r}")
+                seen_vd.add(vdid)
+                self.chk_device_ref(vdid, f"{vp}.device-id")
+                if "rd" not in vd:
+                    self.err(f"{vp}: missing mandatory leaf 'rd'")
+                else:
+                    self.chk_pattern(str(vd["rd"]), RE_RD_RT, f"{vp}.rd")
 
         # static-route
         seen_rt: set[tuple] = set()
@@ -526,6 +573,22 @@ class Validator:
                             self.chk_policy_ref(nb[leaf], f"{np_}.{leaf}")
                     for af in _list(nb.get("address-family")):
                         self.chk_enum(af, BGP_AF, f"{np_}.address-family[]")
+                    if "update-source" in nb:
+                        self.chk_pattern(str(nb["update-source"]), RE_IF_ID, f"{np_}.update-source")
+                seen_bv: set[str] = set()
+                for j, bv in enumerate(_list(bgp.get("vrf"))):
+                    vname = bv.get("vrf")
+                    bvp = f"{p}.bgp.vrf[{vname if vname is not None else j}]"
+                    if vname is None:
+                        self.err(f"{bvp}: missing required key 'vrf'")
+                        continue
+                    if vname in seen_bv:
+                        self.err(f"{bvp}: duplicate vrf {vname!r}")
+                    seen_bv.add(vname)
+                    if vname not in self.vrf_names:
+                        self.err(f"{bvp}.vrf: leafref to unknown vrf {vname!r}")
+                    for af in _list(bv.get("address-family")):
+                        self.chk_enum(af, UNICAST_AF, f"{bvp}.address-family[]")
 
             ospf = _dict(rc.get("ospf"))
             if ospf:
@@ -535,6 +598,22 @@ class Validator:
                         self.err(f"{ap}: missing required key 'area-id'")
                     if "area-type" in area:
                         self.chk_enum(area["area-type"], OSPF_AREA_T, f"{ap}.area-type")
+
+            if "isis" in rc:
+                isis = _dict(rc.get("isis"))
+                if "net" not in isis:
+                    self.err(f"{p}.isis: missing mandatory leaf 'net'")
+                else:
+                    self.chk_pattern(str(isis["net"]), RE_ISIS_NET, f"{p}.isis.net")
+                if "tag" in isis:
+                    self.chk_pattern(str(isis["tag"]), RE_DEVICE_ID, f"{p}.isis.tag")
+                if "is-type" in isis:
+                    self.chk_enum(isis["is-type"], ISIS_TYPE, f"{p}.isis.is-type")
+                for af in _list(isis.get("address-family")):
+                    self.chk_enum(af, UNICAST_AF, f"{p}.isis.address-family[]")
+
+            if "srv6" in rc:   # iida-network-srv6 (augment of routing-config)
+                self._validate_srv6(_dict(rc.get("srv6")), f"{p}.srv6")
 
             for j, rd in enumerate(_list(rc.get("redistribution"))):
                 rdp = f"{p}.redistribution[{j}]"
@@ -650,6 +729,43 @@ class Validator:
     QOS_PROTOCOL = {"ip", "tcp", "udp", "icmp"}
     QOS_PRIORITY = {"strict", "normal"}
 
+    def _validate_srv6(self, sr: dict, p: str) -> None:
+        """iida-network-srv6: locator (name・prefix・format)、encapsulation-source-address、
+        isis-locator / bgp-locator (leafref → locator/name)。機種の上限 (形式・個数) は検証しない。"""
+        names: set[str] = set()
+        locs = _list(sr.get("locator"))
+        if not locs:
+            self.err(f"{p}: at least one locator is required (min-elements 1)")
+        for j, lc in enumerate(locs):
+            name = lc.get("name")
+            lp = f"{p}.locator[{name if name is not None else j}]"
+            if not isinstance(name, str) or not 1 <= len(name) <= 64 or not RE_DEVICE_ID.match(name):
+                self.err(f"{lp}: 'name' must be 1..64 characters of [a-zA-Z0-9_-]")
+            elif name in names:
+                self.err(f"{lp}: duplicate name {name!r}")
+            names.add(str(name))
+            if "prefix" not in lc:
+                self.err(f"{lp}: missing mandatory leaf 'prefix'")
+            else:
+                try:
+                    net = ipaddress.ip_network(str(lc["prefix"]), strict=False)
+                    if net.version != 6:
+                        self.err(f"{lp}.prefix: {lc['prefix']!r} is not an IPv6 prefix")
+                except ValueError:
+                    self.err(f"{lp}.prefix: invalid ipv6-prefix {lc['prefix']!r}")
+            if "format" in lc:
+                self.chk_enum(lc["format"], SRV6_FORMAT, f"{lp}.format")
+        if "encapsulation-source-address" in sr:
+            a = str(sr["encapsulation-source-address"])
+            try:
+                if ipaddress.ip_address(a).version != 6:
+                    self.err(f"{p}.encapsulation-source-address: {a!r} is not an IPv6 address")
+            except ValueError:
+                self.err(f"{p}.encapsulation-source-address: invalid ipv6-address {a!r}")
+        for k in ("isis-locator", "bgp-locator"):
+            if k in sr and sr[k] not in names:
+                self.err(f"{p}.{k}: leafref to unknown locator {sr[k]!r}")
+
     def _validate_qos(self, qos: dict) -> None:
         """iida-network-qos: qos/policy-set と class-map (match・action)。"""
         seen: set[str] = set()
@@ -747,6 +863,9 @@ class Validator:
         if "qos" in nm:
             self._validate_qos(_dict(nm["qos"]))
 
+        l3d = _dict(nm.get("layer3-layer"))
+        self.vrf_names = {str(v.get("name")) for v in _list(l3d.get("vrf"))}
+        self.rc_by_dev = {rc.get("device-id"): rc for rc in _list(l3d.get("routing-config")) if isinstance(rc, dict)}
         if "layer3-layer" in nm:
             self._validate_l3(_dict(nm["layer3-layer"]))
 

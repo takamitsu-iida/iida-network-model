@@ -14,10 +14,17 @@ module iida-network-model {
   description
     "A concise YANG model for representing network topology across physical, Layer 2, and Layer 3.
      Composed from submodules: physical, l2, l3, mgmt, services.
-     Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat.";
+     Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat,
+     iida-network-srv6.";
 
   revision "2026-12-09" {
-    description "Add out-of-band/gateway (default gateway of the OOB management
+    description "Add layer3-layer/vrf (route targets, per-device route
+                 distinguishers) and layer3-interface-config/vrf;
+                 routing-config/isis (NET, is-type, address families) and
+                 per-interface IS-IS settings under routing; BGP neighbor
+                 update-source, the vpnv4-unicast/vpnv6-unicast address
+                 families and per-VRF address families (bgp/vrf).
+                 Add out-of-band/gateway (default gateway of the OOB management
                  interface) and services/syslog (syslog servers and the trap
                  severity, network-wide and per device).";
   }
