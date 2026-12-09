@@ -147,6 +147,16 @@ submodule iida-network-model-l3 {
             default "point-to-point";
             description "IS-IS circuit type of this interface.";
           }
+          leaf isis-circuit-type {
+            type enumeration {
+              enum "level-1";
+              enum "level-1-2";
+              enum "level-2-only";
+            }
+            description
+              "IS-IS adjacency level of this interface (isis circuit-type).
+               Default: not configured (follows the device's is-type).";
+          }
           leaf isis-metric {
             type uint32 {
               range "1..16777214";

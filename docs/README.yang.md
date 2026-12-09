@@ -184,6 +184,7 @@ module: iida-network-model
      |  |     +--rw ospf-area?           string
      |  |     +--rw isis-enabled?        boolean
      |  |     +--rw isis-network-type?   enumeration
+     |  |     +--rw isis-circuit-type?   enumeration
      |  |     +--rw isis-metric?         uint32
      |  +--rw host-config* [device-id]
      |  |  +--rw device-id                -> ../../../physical-layer/device/device-id
@@ -838,3 +839,4 @@ topology-syslog -i /var/log/network-syslog.txt
 | リビジョン | 主な変更内容 |
 |---|---|
 | 2026-08-24 | 初版 |
+| 2026-12-09   | インタフェースの IS-IS の隣接のレベル `routing/isis-circuit-type` (level-1 / level-1-2 / level-2-only) を追加 |

@@ -118,7 +118,8 @@ network-model:
       - device-id: "PE1"
         interface-id: "GigabitEthernet3"
         addresses: [{ip-address: "2001:db8:0:12::1", prefix-length: 64, associated-subnet-id: "core-pe1-pe2"}]
-        routing: {isis-enabled: true, isis-network-type: point-to-point}
+        # PE 間の直結は予備 (メトリックを大きくして P1 経由を優先)。隣接のレベルもインタフェースで明示する例
+        routing: {isis-enabled: true, isis-network-type: point-to-point, isis-circuit-type: level-2-only, isis-metric: 100}
       - device-id: "PE2"
         interface-id: "GigabitEthernet2"
         addresses: [{ip-address: "2001:db8:0:23::2", prefix-length: 64, associated-subnet-id: "core-pe2-p1"}]
@@ -126,7 +127,8 @@ network-model:
       - device-id: "PE2"
         interface-id: "GigabitEthernet3"
         addresses: [{ip-address: "2001:db8:0:12::2", prefix-length: 64, associated-subnet-id: "core-pe1-pe2"}]
-        routing: {isis-enabled: true, isis-network-type: point-to-point}
+        # PE 間の直結は予備 (メトリックを大きくして P1 経由を優先)。隣接のレベルもインタフェースで明示する例
+        routing: {isis-enabled: true, isis-network-type: point-to-point, isis-circuit-type: level-2-only, isis-metric: 100}
       - device-id: "P1"
         interface-id: "GigabitEthernet2"
         addresses: [{ip-address: "2001:db8:0:13::3", prefix-length: 64, associated-subnet-id: "core-pe1-p1"}]
