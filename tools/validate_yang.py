@@ -68,6 +68,7 @@ class Validator:
         self.lag_ids:          dict[str, set[str]] = {}   # device_id → {lag_id}
         self.route_policy_names: set[str]      = set()
         self.acl_names:        set[str]        = set()
+        self.qos_names:        set[str]        = set()
 
     # ── reporting ──────────────────────────────────────────────────────────────
 
@@ -387,6 +388,10 @@ class Validator:
                 name = _dict(l3if.get("acl-binding")).get(k)
                 if name is not None and name not in self.acl_names:
                     self.err(f"{p}.acl-binding.{k}: leafref to unknown acl-set {name!r}")
+            for k in ("ingress-policy", "egress-policy"):   # iida-network-qos: qos-binding (leafref → policy-set/name)
+                name = _dict(l3if.get("qos-binding")).get(k)
+                if name is not None and name not in self.qos_names:
+                    self.err(f"{p}.qos-binding.{k}: leafref to unknown qos policy-set {name!r}")
 
         # host-config
         seen_hc: set[str] = set()
@@ -642,6 +647,45 @@ class Validator:
                         if proto not in ("tcp", "udp"):
                             self.warn(f"{ep}.match.{k}: port is meaningful only for protocol tcp / udp (got {proto!r})")
 
+    QOS_PROTOCOL = {"ip", "tcp", "udp", "icmp"}
+    QOS_PRIORITY = {"strict", "normal"}
+
+    def _validate_qos(self, qos: dict) -> None:
+        """iida-network-qos: qos/policy-set と class-map (match・action)。"""
+        seen: set[str] = set()
+        for i, ps in enumerate(_list(qos.get("policy-set"))):
+            name = ps.get("name")
+            p = f"qos.policy-set[{name if name is not None else i}]"
+            if not isinstance(name, str) or not 1 <= len(name) <= 64:
+                self.err(f"{p}: 'name' must be a string of 1..64 characters")
+            elif name in seen:
+                self.err(f"{p}: duplicate name {name!r}")
+            seen.add(str(name))
+            cseen: set[str] = set()
+            for j, cm in enumerate(_list(ps.get("class-map"))):
+                cname = cm.get("name")
+                cp = f"{p}.class-map[{cname if cname is not None else j}]"
+                if not isinstance(cname, str) or not 1 <= len(cname) <= 64:
+                    self.err(f"{cp}: 'name' must be a string of 1..64 characters")
+                elif cname in cseen:
+                    self.err(f"{cp}: duplicate name {cname!r}")
+                cseen.add(str(cname))
+                m = _dict(cm.get("match"))
+                if "dscp" in m:
+                    self.chk_uint(m["dscp"], 0, 63, f"{cp}.match.dscp")
+                if "protocol" in m:
+                    self.chk_enum(m["protocol"], self.QOS_PROTOCOL, f"{cp}.match.protocol")
+                if "acl-name" in m and m["acl-name"] not in self.acl_names:
+                    self.err(f"{cp}.match.acl-name: leafref to unknown acl-set {m['acl-name']!r}")
+                a = _dict(cm.get("action"))
+                for k in ("bandwidth-kbps", "max-bandwidth-kbps", "burst-size-bytes"):
+                    if k in a:
+                        self.chk_uint(a[k], 0, 4294967295, f"{cp}.action.{k}")
+                if "set-dscp" in a:
+                    self.chk_uint(a["set-dscp"], 0, 63, f"{cp}.action.set-dscp")
+                if "queue-priority" in a:
+                    self.chk_enum(a["queue-priority"], self.QOS_PRIORITY, f"{cp}.action.queue-priority")
+
     def _validate_syslog(self, sl: dict, p: str) -> None:
         if "severity" in sl and sl["severity"] not in self.SYSLOG_SEVERITY:
             self.err(f"{p}.severity: {sl['severity']!r} is not one of {sorted(self.SYSLOG_SEVERITY)}")
@@ -698,6 +742,10 @@ class Validator:
         self.acl_names = {str(a.get("name")) for a in _list(_dict(nm.get("acl")).get("acl-set"))}
         if "acl" in nm:
             self._validate_acl(_dict(nm["acl"]))
+
+        self.qos_names = {str(x.get("name")) for x in _list(_dict(nm.get("qos")).get("policy-set"))}
+        if "qos" in nm:
+            self._validate_qos(_dict(nm["qos"]))
 
         if "layer3-layer" in nm:
             self._validate_l3(_dict(nm["layer3-layer"]))
