@@ -20,6 +20,26 @@ maintenance-plans:
           4. install commit
         Spine1 に接続する Leaf1〜Leaf3 の BGP セッションが一時的に断となり、
         リンクフラップ系の syslog が発出される見込み。
+      # なぜ変えるか (reason)・誰の依頼か (requested-by)・何を決めたか (decision) は、後から来た人が
+      # 前の担当者に聞かずに確かめるための記録。内容は架空のもの (書き方の見本)
+      reason: |
+        17.09.04 に該当する脆弱性 (管理プレーンへの DoS) の通知を受けた。ファブリックの管理アクセスは
+        社内に限っているが、監査の指摘で 3 か月以内に修正済みの版へ上げることになった。
+      requested-by: "情報システム部 運用チーム"
+      decision:
+        - topic: "上げる先の版"
+          choice: "17.12.02"
+          alternative: ["17.09.05 (同じ系列の修正版)", "17.15.x (最新の長期サポート版)"]
+          rationale: |
+            17.09 系列は保守の終了が近い。17.15 は社内の検証が済んでいない。17.12.02 は検証環境で
+            BGP ファブリックの確認が済んでいるため。
+          decided-by: "iida"
+          decided-on: "2026-08-10"
+        - topic: "作業の順番"
+          choice: "Spine1 から 1 台ずつ。Spine2 は翌週"
+          rationale: "Leaf はどちらかの Spine を経由すれば通信できる。2 台を同じ夜に上げると、問題が出たときに戻す間の冗長が無い。"
+          decided-by: "iida"
+          decided-on: "2026-08-10"
       scheduled-start: "2026-08-25T02:00:00+09:00"
       scheduled-end:   "2026-08-25T04:00:00+09:00"
       status: planned

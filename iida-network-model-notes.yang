@@ -1,0 +1,76 @@
+submodule iida-network-model-notes {
+  yang-version 1.1;
+  belongs-to iida-network-model {
+    prefix "nnm";
+  }
+
+  description
+    "Design notes: why an element of the network model is the way it is.
+
+     The rest of the model records WHAT is configured. A design note records
+     WHY (the requirement, constraint or decision behind it), who decided it,
+     when, and in which change, so that the people who take over the network
+     later can find the reason without asking the previous engineer.
+
+     Design notes are documentation only. Tools that generate device
+     configurations must not read them (an interface 'description' goes into
+     the device configuration; a design note never does).
+
+     The grouping is used by the main elements of the model (devices,
+     interfaces, connections, VLANs, L2/L3 interface settings, link
+     aggregation, subnets, VRFs, static routes, first-hop redundancy, route
+     policies, routing processes, BGP sessions, management, services) and by
+     the independent modules (acl, qos, nat, srv6).";
+
+  // ===========================================================================
+  // Design note
+  // ===========================================================================
+  grouping design-note {
+    container design-note {
+      presence "A design note is recorded for this element.";
+      description
+        "Why this element is the way it is. Free text for people; never used to
+         generate configuration.";
+
+      leaf intent {
+        type string { length "1..4096"; }
+        mandatory true;
+        description
+          "The reason: the requirement, constraint or decision behind this
+           element (e.g., 'Voice VLAN separated from data so that QoS can trust
+           the phones only').";
+      }
+
+      leaf decided-by {
+        type string { length "1..128"; }
+        description
+          "Who decided it (person, team or the customer's department).";
+      }
+
+      leaf decided-on {
+        type string {
+          pattern '[0-9]{4}-[0-9]{2}-[0-9]{2}';
+        }
+        description "When it was decided (YYYY-MM-DD).";
+      }
+
+      leaf change-id {
+        type string {
+          pattern 'CHG-[0-9]{4}-[0-9]+';
+          length "1..32";
+        }
+        description
+          "The change (iida-network-maintenance plan-id) in which this was
+           decided or last changed. Its plan carries the request, the reason
+           and the decisions in more detail.";
+      }
+
+      leaf-list reference {
+        type string { length "1..512"; }
+        description
+          "Documents the reason comes from (requirement document, design review
+           minutes, the customer's policy), by name or URL.";
+      }
+    }
+  }
+}

@@ -4,6 +4,8 @@ submodule iida-network-model-l3 {
     prefix "nnm";
   }
 
+  include iida-network-model-notes;
+
   import ietf-inet-types {
     prefix "inet";
   }
@@ -48,6 +50,7 @@ submodule iida-network-model-l3 {
 
       list ip-subnet {
         key "subnet-id";
+        uses design-note;
         description "Definition of IP subnets used in the network.";
         leaf subnet-id {
           type string;
@@ -72,6 +75,7 @@ submodule iida-network-model-l3 {
 
       list layer3-interface-config {
         key "device-id interface-id";
+        uses design-note;
         description "Layer 3 configuration (IP addressing) for a specific interface on a device.";
         leaf device-id {
           type leafref {
@@ -200,6 +204,7 @@ submodule iida-network-model-l3 {
 
       list vrf {
         key "name";
+        uses design-note;
         description
           "VPN routing and forwarding instances. Route targets are network-wide;
            the route distinguisher is set per device that hosts the VRF.";
@@ -248,6 +253,7 @@ submodule iida-network-model-l3 {
 
       list static-route {
         key "device-id destination-prefix next-hop";
+        uses design-note;
         description
           "Global static routes configured on routing devices.
            device-id is part of the key so that several devices can share
@@ -275,6 +281,7 @@ submodule iida-network-model-l3 {
 
       list first-hop-redundancy {
         key "device-id interface-id group-id";
+        uses design-note;
         description
           "First-hop gateway redundancy (VRRP/HSRP/GLBP) providing a shared
            virtual IP across multiple routers for host default gateways.";
@@ -322,6 +329,7 @@ submodule iida-network-model-l3 {
 
       list route-policy {
         key "name";
+        uses design-note;
         description
           "Reusable routing policies (route-maps) referenced by BGP peers and
            redistribution to filter or manipulate route attributes.";
@@ -366,6 +374,7 @@ submodule iida-network-model-l3 {
 
       list routing-config {
         key "device-id";
+        uses design-note;
         description
           "Per-device dynamic routing configuration (BGP/OSPF) and route
            redistribution. Per-interface OSPF area assignment lives in
@@ -391,6 +400,7 @@ submodule iida-network-model-l3 {
           }
           list peer-group {
             key "name";
+            uses design-note;
             description "Reusable BGP peer templates shared by neighbors.";
             leaf name {
               type string {
@@ -417,6 +427,7 @@ submodule iida-network-model-l3 {
           }
           list neighbor {
             key "neighbor-address";
+            uses design-note;
             description "BGP neighbors (sessions).";
             leaf neighbor-address {
               type inet:ip-address;
@@ -500,6 +511,7 @@ submodule iida-network-model-l3 {
           }
           list area {
             key "area-id";
+            uses design-note;
             description "OSPF areas configured on this device.";
             leaf area-id {
               type string;
@@ -595,6 +607,7 @@ submodule iida-network-model-l3 {
       // Session-centric BGP peering view — used by yang_loader as graph edges.
       list bgp-session {
         key "session-id";
+        uses design-note;
         description
           "BGP peering sessions as topology graph edges.
            Each entry represents one logical session between exactly two devices,

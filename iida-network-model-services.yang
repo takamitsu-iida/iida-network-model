@@ -4,6 +4,8 @@ submodule iida-network-model-services {
     prefix "nnm";
   }
 
+  include iida-network-model-notes;
+
   import ietf-inet-types {
     prefix "inet";
   }
@@ -67,6 +69,7 @@ submodule iida-network-model-services {
   grouping services-group {
     container services {
       description "Network services (NTP, ...) used by the devices.";
+      uses design-note;
 
       container ntp {
         description "NTP servers used by every device unless overridden per device.";
@@ -80,6 +83,7 @@ submodule iida-network-model-services {
 
       list device-services {
         key "device-id";
+        uses design-note;
         description "Per-device service settings that replace the network-wide ones.";
         leaf device-id {
           type leafref {

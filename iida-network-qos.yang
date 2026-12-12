@@ -14,6 +14,10 @@ module iida-network-qos {
      Adds named policy-set definitions (class-maps with match/action)
      under network-model and binds them to Layer 3 interfaces.";
 
+  revision "2026-12-12" {
+    description "Add nnm:design-note (why the element is the way it is;
+                 documentation only).";
+  }
   revision "2026-08-06" {
     description "Initial version.";
   }
@@ -27,6 +31,7 @@ module iida-network-qos {
 
       list policy-set {
         key "name";
+        uses nnm:design-note;
         description "A named QoS policy (analogous to a policy-map).";
         leaf name {
           type string { length "1..64"; }

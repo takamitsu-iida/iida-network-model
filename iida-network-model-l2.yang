@@ -4,6 +4,8 @@ submodule iida-network-model-l2 {
     prefix "nnm";
   }
 
+  include iida-network-model-notes;
+
   description
     "Layer 2 definitions: VLANs, link aggregation, and L2 interface configuration.";
 
@@ -16,6 +18,7 @@ submodule iida-network-model-l2 {
 
       list vlan {
         key "vlan-id";
+        uses design-note;
         description "Definition of VLANs configured in the network.";
         leaf vlan-id {
           type uint16 {
@@ -31,6 +34,7 @@ submodule iida-network-model-l2 {
 
       list layer2-interface-config {
         key "device-id interface-id";
+        uses design-note;
         description "Layer 2 configuration for a specific interface on a device.";
         leaf device-id {
           type leafref {
@@ -97,6 +101,7 @@ submodule iida-network-model-l2 {
 
       list link-aggregation {
         key "device-id lag-id";
+        uses design-note;
         description
           "Link aggregation groups (LAG/LACP) bundling multiple physical
            member interfaces into one logical link. Optionally extended to a

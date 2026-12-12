@@ -19,6 +19,12 @@ module iida-network-maintenance {
      Maintenance plan YAML files conforming to this module are stored under
      configs/maintenance/ and watched at runtime for hot-reload.";
 
+  revision "2026-12-12" {
+    description "Add why the change is made, for the people who take over the
+                 network later: reason (background of the request),
+                 requested-by (who asked for it) and decision (what was
+                 decided, the alternatives that were not taken and why).";
+  }
   revision "2026-08-24" {
     description "Initial version.";
   }
@@ -73,6 +79,62 @@ module iida-network-maintenance {
         }
         default "planned";
         description "Lifecycle status of this maintenance plan.";
+      }
+
+      leaf reason {
+        type string;
+        description
+          "Why this change is made: the background of the request (business
+           need, incident, audit finding, constraint). 'description' says what
+           will be done; 'reason' says why.";
+      }
+
+      leaf requested-by {
+        type string { length "1..128"; }
+        description
+          "Who asked for the change (the customer's department or person,
+           or an internal team).";
+      }
+
+      list decision {
+        key "topic";
+        description
+          "Decisions made while planning this change: what was chosen, what
+           was not, and why. Elements of iida-network-model changed by this
+           plan may point back here with design-note/change-id.";
+
+        leaf topic {
+          type string { length "1..256"; }
+          description "What had to be decided (e.g., 'VLAN for the lab').";
+        }
+
+        leaf choice {
+          type string;
+          mandatory true;
+          description "What was chosen.";
+        }
+
+        leaf-list alternative {
+          type string;
+          description "Options that were considered and not taken.";
+        }
+
+        leaf rationale {
+          type string;
+          description "Why the choice was made (and the alternatives were not).";
+        }
+
+        leaf decided-by {
+          type string { length "1..128"; }
+          description "Who decided it.";
+        }
+
+        leaf decided-on {
+          type string {
+            pattern '[0-9]{4}-[0-9]{2}-[0-9]{2}';
+          }
+          description "When it was decided (YYYY-MM-DD).";
+        }
       }
 
       leaf created-by {

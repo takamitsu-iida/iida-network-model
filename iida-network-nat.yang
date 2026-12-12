@@ -18,6 +18,10 @@ module iida-network-nat {
      dynamic PAT rules) under network-model and marks Layer 3 interfaces
      as NAT inside or outside.";
 
+  revision "2026-12-12" {
+    description "Add nnm:design-note (why the element is the way it is;
+                 documentation only).";
+  }
   revision "2026-08-06" {
     description "Initial version.";
   }
@@ -31,6 +35,7 @@ module iida-network-nat {
 
       list nat-instance {
         key "device-id";
+        uses nnm:design-note;
         description "NAT configuration on a specific device (router/firewall).";
         leaf device-id {
           type leafref {

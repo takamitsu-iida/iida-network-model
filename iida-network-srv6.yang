@@ -22,6 +22,10 @@ module iida-network-srv6 {
      of locators) are not part of the model; tools check them against the
      platform documentation.";
 
+  revision "2026-12-12" {
+    description "Add nnm:design-note (why the element is the way it is;
+                 documentation only).";
+  }
   revision "2026-12-09" {
     description "Initial version: locators, encapsulation source address,
                  IS-IS and BGP locator assignment.";
@@ -35,6 +39,7 @@ module iida-network-srv6 {
 
       list locator {
         key "name";
+        uses nnm:design-note;
         min-elements 1;
         description "SRv6 locators of this device.";
         leaf name {

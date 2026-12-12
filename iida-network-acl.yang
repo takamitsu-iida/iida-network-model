@@ -17,6 +17,10 @@ module iida-network-acl {
      Adds named ACL definitions under network-model and binds them
      to Layer 3 interfaces in ingress/egress direction.";
 
+  revision "2026-12-12" {
+    description "Add nnm:design-note (why the element is the way it is;
+                 documentation only).";
+  }
   revision "2026-08-06" {
     description "Initial version.";
   }
@@ -30,6 +34,7 @@ module iida-network-acl {
 
       list acl-set {
         key "name";
+        uses nnm:design-note;
         description "A named access control list.";
         leaf name {
           type string { length "1..64"; }

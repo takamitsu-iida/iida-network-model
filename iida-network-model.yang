@@ -8,15 +8,27 @@ module iida-network-model {
   include iida-network-model-l3;
   include iida-network-model-mgmt;
   include iida-network-model-services;
+  include iida-network-model-notes;
 
   organization "IIDA Inc.";
   contact "takamitsu iida";
   description
     "A concise YANG model for representing network topology across physical, Layer 2, and Layer 3.
-     Composed from submodules: physical, l2, l3, mgmt, services.
+     Composed from submodules: physical, l2, l3, mgmt, services, notes.
      Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat,
      iida-network-srv6.";
 
+  revision "2026-12-12" {
+    description "Add the notes submodule: design-note (why an element is the
+                 way it is: intent, decided-by, decided-on, change-id,
+                 reference) on the network as a whole and on its main
+                 elements (devices, interfaces, connections, VLANs, L2/L3
+                 interface settings, link aggregation, subnets, VRFs, static
+                 routes, first-hop redundancy, route policies, routing
+                 processes, BGP peer groups and neighbors, OSPF areas, BGP
+                 sessions, management, services). Documentation only: never
+                 used to generate configuration.";
+  }
   revision "2026-12-09" {
     description "Add layer3-layer/vrf (route targets, per-device route
                  distinguishers) and layer3-interface-config/vrf;
@@ -66,6 +78,7 @@ module iida-network-model {
   // ===========================================================================
   container network-model {
     description "Top-level container for the entire network configuration.";
+    uses design-note;
     uses physical-layer-group;
     uses layer2-layer-group;
     uses layer3-layer-group;

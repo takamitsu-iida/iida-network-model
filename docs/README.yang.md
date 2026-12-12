@@ -22,6 +22,7 @@
 
 ```
 network-model
+├── design-note!                   # なぜこうしているかの記録 (主な要素のすべてに置ける。コンフィグには使わない)
 ├── physical-layer
 │   ├── device[]                   # ネットワーク機器リスト
 │   │   ├── (device-identification grouping)
@@ -93,14 +94,26 @@ network-model
 - `+--rw` — 読み書き可能な設定ノード (`config true`)
 - `*` — リスト (`list`)
 - `?` — 省略可能 (`not mandatory`)
-- `!` — presence コンテナ（明示的に生成しない限り存在しない。BGP/OSPF、機器ごとの NTP が該当）
+- `!` — presence コンテナ（明示的に生成しない限り存在しない。BGP/OSPF、機器ごとの NTP、`design-note` が該当）
 - `->` — leafref（他ノードへの参照）
 
 ```
 module: iida-network-model
   +--rw network-model
+     +--rw design-note!
+     |  +--rw intent        string
+     |  +--rw decided-by?   string
+     |  +--rw decided-on?   string
+     |  +--rw change-id?    string
+     |  +--rw reference*    string
      +--rw physical-layer
      |  +--rw device* [device-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id               string
      |  |  +--rw device-name?            string
      |  |  +--rw device-type?            enumeration
@@ -124,6 +137,12 @@ module: iida-network-model
      |  |  +--rw syslog-min-severity?    enumeration
      |  |  +--rw node-monitor-enabled?   boolean
      |  |  +--rw interface* [interface-id]
+     |  |     +--rw design-note!
+     |  |     |  +--rw intent        string
+     |  |     |  +--rw decided-by?   string
+     |  |     |  +--rw decided-on?   string
+     |  |     |  +--rw change-id?    string
+     |  |     |  +--rw reference*    string
      |  |     +--rw interface-id            string
      |  |     +--rw description?            string
      |  |     +--rw port-type?              enumeration
@@ -131,6 +150,12 @@ module: iida-network-model
      |  |     +--rw port-speed-gbps?        uint16
      |  |     +--rw ip-address?             inet:ip-prefix
      |  +--rw physical-connection* [connection-id]
+     |     +--rw design-note!
+     |     |  +--rw intent        string
+     |     |  +--rw decided-by?   string
+     |     |  +--rw decided-on?   string
+     |     |  +--rw change-id?    string
+     |     |  +--rw reference*    string
      |     +--rw connection-id    string
      |     +--rw endpoint* [device-id]
      |     |  +--rw device-id       -> ../../../device/device-id
@@ -140,9 +165,21 @@ module: iida-network-model
      |     +--rw length-meters?   decimal64
      +--rw layer2-layer
      |  +--rw vlan* [vlan-id]
-     |  |  +--rw vlan-id    uint16
-     |  |  +--rw name?      string
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
+     |  |  +--rw vlan-id        uint16
+     |  |  +--rw name?          string
      |  +--rw layer2-interface-config* [device-id interface-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id       -> ../../../physical-layer/device/device-id
      |  |  +--rw interface-id    -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
      |  |  +--rw l2-mode?        enumeration
@@ -152,6 +189,12 @@ module: iida-network-model
      |  |  |  +--rw vlan-id    -> ../../../vlan/vlan-id
      |  |  +--rw native-vlan?    -> ../../vlan/vlan-id
      |  +--rw link-aggregation* [device-id lag-id]
+     |     +--rw design-note!
+     |     |  +--rw intent        string
+     |     |  +--rw decided-by?   string
+     |     |  +--rw decided-on?   string
+     |     |  +--rw change-id?    string
+     |     |  +--rw reference*    string
      |     +--rw device-id           -> ../../../physical-layer/device/device-id
      |     +--rw lag-id              string
      |     +--rw mode?               enumeration
@@ -166,11 +209,23 @@ module: iida-network-model
      |        +--rw peer-lag-id?      string
      +--rw layer3-layer
      |  +--rw ip-subnet* [subnet-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw subnet-id             string
      |  |  +--rw prefix?               inet:ip-prefix
      |  |  +--rw description?          string
      |  |  +--rw associated-vlan-id?   -> ../../../layer2-layer/vlan/vlan-id
      |  +--rw layer3-interface-config* [device-id interface-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id             -> ../../../physical-layer/device/device-id
      |  |  +--rw interface-id          -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
      |  |  +--rw addresses* [ip-address]
@@ -193,6 +248,12 @@ module: iida-network-model
      |  |  +--rw default-gateway?         inet:ip-address
      |  |  +--rw associated-subnet-id?    -> ../../ip-subnet/subnet-id
      |  +--rw vrf* [name]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw name                   string
      |  |  +--rw description?           string
      |  |  +--rw address-family*        enumeration
@@ -202,11 +263,23 @@ module: iida-network-model
      |  |     +--rw device-id    -> ../../../../physical-layer/device/device-id
      |  |     +--rw rd           route-distinguisher
      |  +--rw static-route* [device-id destination-prefix next-hop]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id                  -> ../../../physical-layer/device/device-id
      |  |  +--rw destination-prefix         inet:ip-prefix
      |  |  +--rw next-hop                   inet:ip-address
      |  |  +--rw administrative-distance?   uint8
      |  +--rw first-hop-redundancy* [device-id interface-id group-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id             -> ../../../physical-layer/device/device-id
      |  |  +--rw interface-id          -> ../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id
      |  |  +--rw group-id              uint16
@@ -215,6 +288,12 @@ module: iida-network-model
      |  |  +--rw priority?             uint8
      |  |  +--rw preempt?              boolean
      |  +--rw route-policy* [name]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw name           string
      |  |  +--rw description?   string
      |  |  +--rw statement* [sequence]
@@ -224,16 +303,34 @@ module: iida-network-model
      |  |     +--rw set-local-preference?   uint32
      |  |     +--rw set-metric?             uint32
      |  +--rw routing-config* [device-id]
+     |  |  +--rw design-note!
+     |  |  |  +--rw intent        string
+     |  |  |  +--rw decided-by?   string
+     |  |  |  +--rw decided-on?   string
+     |  |  |  +--rw change-id?    string
+     |  |  |  +--rw reference*    string
      |  |  +--rw device-id         -> ../../../physical-layer/device/device-id
      |  |  +--rw router-id?        inet:ip-address
      |  |  +--rw bgp!
      |  |  |  +--rw local-asn     uint32
      |  |  |  +--rw peer-group* [name]
+     |  |  |  |  +--rw design-note!
+     |  |  |  |  |  +--rw intent        string
+     |  |  |  |  |  +--rw decided-by?   string
+     |  |  |  |  |  +--rw decided-on?   string
+     |  |  |  |  |  +--rw change-id?    string
+     |  |  |  |  |  +--rw reference*    string
      |  |  |  |  +--rw name             string
      |  |  |  |  +--rw peer-asn?        uint32
      |  |  |  |  +--rw import-policy?   -> ../../../../route-policy/name
      |  |  |  |  +--rw export-policy?   -> ../../../../route-policy/name
      |  |  |  +--rw neighbor* [neighbor-address]
+     |  |  |  |  +--rw design-note!
+     |  |  |  |  |  +--rw intent        string
+     |  |  |  |  |  +--rw decided-by?   string
+     |  |  |  |  |  +--rw decided-on?   string
+     |  |  |  |  |  +--rw change-id?    string
+     |  |  |  |  |  +--rw reference*    string
      |  |  |  |  +--rw neighbor-address    inet:ip-address
      |  |  |  |  +--rw peer-asn?           uint32
      |  |  |  |  +--rw peer-group?         -> ../../peer-group/name
@@ -249,8 +346,14 @@ module: iida-network-model
      |  |  +--rw ospf!
      |  |  |  +--rw process-id?   string
      |  |  |  +--rw area* [area-id]
-     |  |  |     +--rw area-id      string
-     |  |  |     +--rw area-type?   enumeration
+     |  |  |     +--rw design-note!
+     |  |  |     |  +--rw intent        string
+     |  |  |     |  +--rw decided-by?   string
+     |  |  |     |  +--rw decided-on?   string
+     |  |  |     |  +--rw change-id?    string
+     |  |  |     |  +--rw reference*    string
+     |  |  |     +--rw area-id        string
+     |  |  |     +--rw area-type?     enumeration
      |  |  +--rw isis!
      |  |  |  +--rw tag?                string
      |  |  |  +--rw net                 isis-net
@@ -263,13 +366,31 @@ module: iida-network-model
      |  |     +--rw route-policy?           -> ../../../route-policy/name
      |  |     +--rw metric?                 uint32
      |  +--rw bgp-session* [session-id]
-     |     +--rw session-id    string
-     |     +--rw type?         enumeration
+     |     +--rw design-note!
+     |     |  +--rw intent        string
+     |     |  +--rw decided-by?   string
+     |     |  +--rw decided-on?   string
+     |     |  +--rw change-id?    string
+     |     |  +--rw reference*    string
+     |     +--rw session-id     string
+     |     +--rw type?          enumeration
      |     +--rw endpoint* [device-id]
      |        +--rw device-id    -> ../../../../physical-layer/device/device-id
      +--rw management
+     |  +--rw design-note!
+     |  |  +--rw intent        string
+     |  |  +--rw decided-by?   string
+     |  |  +--rw decided-on?   string
+     |  |  +--rw change-id?    string
+     |  |  +--rw reference*    string
      |  +--rw management-vlan?     -> ../../layer2-layer/vlan/vlan-id
      |  +--rw device-management* [device-id]
+     |     +--rw design-note!
+     |     |  +--rw intent        string
+     |     |  +--rw decided-by?   string
+     |     |  +--rw decided-on?   string
+     |     |  +--rw change-id?    string
+     |     |  +--rw reference*    string
      |     +--rw device-id                   -> ../../../physical-layer/device/device-id
      |     +--rw management-ip-address?      inet:ip-address
      |     +--rw management-prefix-length?   uint8
@@ -283,6 +404,12 @@ module: iida-network-model
      |        +--rw prefix-length?   uint8
      |        +--rw gateway?         inet:ip-address
      +--rw services
+        +--rw design-note!
+        |  +--rw intent        string
+        |  +--rw decided-by?   string
+        |  +--rw decided-on?   string
+        |  +--rw change-id?    string
+        |  +--rw reference*    string
         +--rw ntp
         |  +--rw server* [address]
         |     +--rw address    inet:ip-address
@@ -292,7 +419,13 @@ module: iida-network-model
         |  +--rw server* [address]
         |     +--rw address    inet:ip-address
         +--rw device-services* [device-id]
-           +--rw device-id    -> ../../../physical-layer/device/device-id
+           +--rw design-note!
+           |  +--rw intent        string
+           |  +--rw decided-by?   string
+           |  +--rw decided-on?   string
+           |  +--rw change-id?    string
+           |  +--rw reference*    string
+           +--rw device-id      -> ../../../physical-layer/device/device-id
            +--rw ntp!
            |  +--rw server* [address]
            |     +--rw address    inet:ip-address
@@ -337,6 +470,36 @@ VRF を定義します。ルートターゲット (`route-target-import`/`route-
 
 トポロジーには含まれない、機器が使うネットワークサービス (共通設定) を保持します (サブモジュール `iida-network-model-services`)。NTP と syslog です。`services/ntp`・`services/syslog` は全機器に適用し、`services/device-services[device-id]/ntp`・`.../syslog` があればその機器では全体の指定を置き換えます (presence コンテナなので、空の `ntp: {}` を書くと「その機器は NTP を使わない」になります)。`syslog/severity` は機器が syslog サーバに送る最も低い重大度です (`physical-layer/device/syslog-min-severity` は収集側の相関エンジンが受け取る重大度で、機器の設定ではありません)。
 
+### `design-note` (なぜこうしているかの記録)
+
+モデルの他の部分は「何をどう設定するか」を表します。`design-note` は「なぜそうしたか」(要件・制約・判断) を残すためのもので、後から担当になった人が、前の担当者に聞かずに理由を確かめられるようにします (サブモジュール `iida-network-model-notes`)。**コンフィグの生成には使いません** (インタフェースの `description` は機器のコンフィグに入りますが、`design-note` は入りません)。
+
+presence コンテナで、書くときは `intent` が必須です。
+
+| リーフ | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `intent` | `string` | ✓ | 理由。要件・制約・判断 (例: 「IP 電話をデータと別の VLAN に分ける。通話品質の優先制御のため」) |
+| `decided-by` | `string` | — | 決めた人・チーム・お客様の部署 |
+| `decided-on` | `string` (`YYYY-MM-DD`) | — | 決めた日 |
+| `change-id` | `string` (パターン `CHG-[0-9]{4}-[0-9]+`) | — | 決めた (最後に変えた) 変更の ID。`iida-network-maintenance` の計画書の `plan-id`。計画書の `reason`・`decision` に詳しい経緯がある |
+| `reference` | `string` のリスト | — | 理由の出どころの文書 (要件定義書・設計レビューの議事録・お客様の規程) の名前か URL |
+
+置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
+
+```yaml
+layer2-layer:
+  vlan:
+    - vlan-id: 20
+      name: "VOICE"
+      design-note:
+        intent: "IP 電話をデータと別の VLAN に分ける。通話品質の優先制御と、電話機の DHCP のオプションを分けるため。"
+        decided-by: "情報システム部 ネットワーク担当"
+        decided-on: "2026-04-01"
+        change-id: "CHG-2026-0100"
+```
+
+例: `examples/sample_campus_cisco.yaml` (内容は架空)。
+
 ### 論理インタフェース (Port-channel / VLAN インタフェース) の書き方
 
 `layer2-interface-config` と `layer3-interface-config` の `interface-id` は `physical-layer/device/interface` への leafref なので、論理インタフェースも `device/interface` に置きます (`port-type: other`)。
@@ -351,6 +514,7 @@ VRF を定義します。ルートターゲット (`route-target-import`/`route-
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-12   | サブモジュール `iida-network-model-notes` (`design-note`: なぜこうしているかの記録。`intent`・`decided-by`・`decided-on`・`change-id`・`reference`) を追加し、ネットワーク全体と主な要素 (機器・インタフェース・接続・VLAN・L2 / L3 のインタフェースの設定・リンクアグリゲーション・サブネット・VRF・静的経路・FHRP・ルートポリシー・ルーティングのプロセス・BGP のピアグループとネイバー・OSPF のエリア・BGP のセッション・管理・サービス) と、独立モジュール (acl・qos・nat・srv6) の要素に置けるようにした。コンフィグの生成には使わない |
 | 2026-12-09   | `layer3-layer/vrf` (RT と機器ごとの RD) と `layer3-interface-config/vrf`、`routing-config/isis` (NET・is-type・アドレスファミリー) とインタフェースの IS-IS (`routing/isis-enabled`・`isis-network-type`・`isis-metric`)、BGP の `neighbor/update-source`・`vpnv4-unicast`/`vpnv6-unicast`・VRF のアドレスファミリー (`bgp/vrf`)、独立モジュール `iida-network-srv6` (ロケーター・encapsulation の送信元・IS-IS / BGP が使うロケーター) を追加。`management/device-management/out-of-band/gateway` (OOB 管理のデフォルトゲートウェイ)、`services/syslog` と `services/device-services/syslog` (syslog サーバと送る重大度) を追加 |
 | 2026-12-08   | `layer2-interface-config/voice-vlan`、`layer3-interface-config/dhcp-relay-address`、`services` サブモジュール (全体・機器ごとの NTP サーバ) を追加。`bgp-session/endpoint/device-id` の leafref のパスの誤りを修正 (pyang --strict が通るように) |
 | 2026-07-17   | IPv6 対応 (`inet:ip-address`/`ip-prefix` へ一般化)、LAG/MLAG 追加、VRRP/HSRP/GLBP 追加、BGP/OSPF/再配送追加、`management` コンテナ追加、`port-type` ラベル修正 |
@@ -590,6 +754,15 @@ module: iida-network-maintenance
         +--rw scheduled-start            yang:date-and-time
         +--rw scheduled-end              yang:date-and-time
         +--rw status?                    enumeration
+        +--rw reason?                    string
+        +--rw requested-by?              string
+        +--rw decision* [topic]
+        |  +--rw topic          string
+        |  +--rw choice         string
+        |  +--rw alternative*   string
+        |  +--rw rationale?     string
+        |  +--rw decided-by?    string
+        |  +--rw decided-on?    string
         +--rw created-by?                string
         +--rw risk-level?                enumeration
         +--rw affected-device* [device-id]
@@ -615,8 +788,26 @@ module: iida-network-maintenance
 | `scheduled-start` | `yang:date-and-time` | ✓ | 作業開始予定時刻（RFC 3339、タイムゾーン付き） |
 | `scheduled-end` | `yang:date-and-time` | ✓ | 作業終了予定時刻（RFC 3339、タイムゾーン付き） |
 | `status` | `enumeration` | — | ライフサイクル状態（後述）。デフォルト: `planned` |
+| `reason` | `string` | — | なぜ変えるか（依頼の背景・障害・監査の指摘・制約）。`description` は「何をするか」、`reason` は「なぜするか」 |
+| `requested-by` | `string` | — | 依頼した人・部署（お客様の部署・社内のチーム） |
+| `decision` | リスト（キー: `topic`） | — | 計画のときに決めたこと（後述） |
 | `created-by` | `string` | — | 作成者の名前または ID |
 | `risk-level` | `enumeration` | — | 影響度（`low` / `medium` / `high`）。デフォルト: `medium` |
+
+`reason`・`requested-by`・`decision` は、後から担当になった人が「なぜこう変えたか」を前の担当者に聞かずに確かめるための記録です。`iida-network-model` の要素の `design-note/change-id` からこの計画を指せます。
+
+#### `decision`（キー: `topic`）
+
+| リーフ | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `topic` | `string` | ✓ | 何を決める必要があったか（例: 「評価用の席の VLAN」） |
+| `choice` | `string` | ✓ | 選んだもの |
+| `alternative` | `string` のリスト | — | 検討して選ばなかった案 |
+| `rationale` | `string` | — | 選んだ理由（選ばなかった理由） |
+| `decided-by` | `string` | — | 決めた人 |
+| `decided-on` | `string`（`YYYY-MM-DD`） | — | 決めた日 |
+
+`examples/CHG-2026-0001.yaml` に書き方の見本があります（内容は架空。下の「使い方の例」の例 1 は抑制の見本なので、この欄を省いています）。
 
 #### `status` の値
 
@@ -839,4 +1030,5 @@ topology-syslog -i /var/log/network-syslog.txt
 | リビジョン | 主な変更内容 |
 |---|---|
 | 2026-08-24 | 初版 |
+| 2026-12-12 | なぜ変えるかの記録 `reason`・`requested-by`・`decision`（`topic`・`choice`・`alternative`・`rationale`・`decided-by`・`decided-on`）を追加 |
 | 2026-12-09   | インタフェースの IS-IS の隣接のレベル `routing/isis-circuit-type` (level-1 / level-1-2 / level-2-only) を追加 |

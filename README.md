@@ -18,6 +18,7 @@ iida-network-model/
 ├── iida-network-model-l3.yang
 ├── iida-network-model-mgmt.yang
 ├── iida-network-model-services.yang  # NTP などのサービス (共通設定)
+├── iida-network-model-notes.yang     # design-note (なぜこうしているかの記録。コンフィグには使わない)
 ├── iida-network-acl.yang
 ├── iida-network-nat.yang
 ├── iida-network-qos.yang

@@ -4,6 +4,8 @@ submodule iida-network-model-physical {
     prefix "nnm";
   }
 
+  include iida-network-model-notes;
+
   import ietf-inet-types {
     prefix "inet";
   }
@@ -64,6 +66,7 @@ submodule iida-network-model-physical {
 
       list device {
         key "device-id";
+        uses design-note;
         description "List of all physical network devices.";
         uses device-identification;
         leaf vendor {
@@ -179,6 +182,7 @@ submodule iida-network-model-physical {
 
         list interface {
           key "interface-id";
+          uses design-note;
           description "Physical interfaces of the device.";
           uses interface-identification;
           leaf description {
@@ -214,6 +218,7 @@ submodule iida-network-model-physical {
 
       list physical-connection {
         key "connection-id";
+        uses design-note;
         description "Direct physical cable connections between interfaces.";
         leaf connection-id {
           type string;

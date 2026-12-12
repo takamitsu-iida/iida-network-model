@@ -9,6 +9,8 @@ Checks:
   - leafref consistency across layers
   - YANG 'when' conditions (e.g. access-vlan mandatory when l2-mode=access)
   - mandatory leaves (bgp/local-asn, fhr/action …)
+  - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
+  - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
 """
 
 from __future__ import annotations
@@ -45,6 +47,28 @@ RE_IF_ID     = re.compile(r'^[a-zA-Z0-9_./-]+$')
 RE_RD_RT     = re.compile(r'^(?:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+):[0-9]+$')
 RE_ISIS_NET  = re.compile(r'^[0-9a-fA-F]{2}(?:\.[0-9a-fA-F]{4}){3,9}\.00$')
 RE_NAME      = re.compile(r'^[a-zA-Z0-9_.-]+$')
+RE_CHG_ID    = re.compile(r'^CHG-[0-9]{4}-[0-9]+$')
+RE_DATE      = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+RISK_LEVEL   = {"low","medium","high"}
+PLAN_STATUS  = {"planned","in-progress","completed","cancelled"}
+MAINT_SCOPE  = {"device-only","including-links","including-downstream"}
+
+# Where design-note (iida-network-model-notes) may appear. Paths are schema paths
+# below network-model ('' is network-model itself); list indices are dropped.
+DESIGN_NOTE_PARENTS = {
+    "",
+    "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
+    "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
+    "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
+    "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
+    "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
+    "layer3-layer/routing-config/bgp/neighbor", "layer3-layer/routing-config/ospf/area",
+    "layer3-layer/bgp-session",
+    "management", "management/device-management",
+    "services", "services/device-services",
+    "acl/acl-set", "qos/policy-set", "nat/nat-instance", "layer3-layer/routing-config/srv6/locator",
+}
+DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
 
 # ── helper ────────────────────────────────────────────────────────────────────
@@ -837,12 +861,120 @@ class Validator:
             if "syslog" in ds:
                 self._validate_syslog(_dict(ds.get("syslog")), f"{p}.syslog")
 
+    # ── design notes (iida-network-model-notes) ─────────────────────────────
+
+    def _check_design_note(self, note: Any, path: str) -> None:
+        if not isinstance(note, dict):
+            self.err(f"{path}: design-note must be a mapping, got {type(note).__name__}")
+            return
+        intent = note.get("intent")
+        if not isinstance(intent, str) or not intent.strip():
+            self.err(f"{path}.intent: missing (mandatory when design-note is present)")
+        for k in note:
+            if k not in DESIGN_NOTE_KEYS:
+                self.err(f"{path}: unknown leaf {k!r}, expected one of {sorted(DESIGN_NOTE_KEYS)}")
+        if "decided-by" in note and not isinstance(note["decided-by"], str):
+            self.err(f"{path}.decided-by: expected string")
+        if "decided-on" in note:
+            self.chk_pattern(str(note["decided-on"]), RE_DATE, f"{path}.decided-on")
+        if "change-id" in note:
+            self.chk_pattern(note["change-id"], RE_CHG_ID, f"{path}.change-id")
+        if "reference" in note:
+            refs = note["reference"]
+            if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
+                self.err(f"{path}.reference: expected a list of strings")
+
+    def _walk_design_notes(self, node: Any, schema: str, path: str) -> None:
+        """Find every design-note and check where it is and what it holds."""
+        if isinstance(node, list):
+            for i, x in enumerate(node):
+                self._walk_design_notes(x, schema, f"{path}[{i}]")
+            return
+        if not isinstance(node, dict):
+            return
+        for k, v in node.items():
+            sub = f"{schema}/{k}" if schema else k
+            if k == "design-note":
+                if schema not in DESIGN_NOTE_PARENTS:
+                    self.err(f"{path}.design-note: design-note is not defined under {schema or 'network-model'!r}")
+                self._check_design_note(v, f"{path}.design-note")
+            else:
+                self._walk_design_notes(v, sub, f"{path}.{k}")
+
+    # ── maintenance plans (iida-network-maintenance) ────────────────────────
+
+    def _validate_maintenance(self, mp: dict) -> None:
+        seen: set[str] = set()
+        for i, pl in enumerate(_list(mp.get("plan"))):
+            p = f"maintenance-plans.plan[{i}]"
+            if not isinstance(pl, dict):
+                self.err(f"{p}: expected a mapping")
+                continue
+            pid = pl.get("plan-id")
+            if not pid:
+                self.err(f"{p}: missing required key 'plan-id'")
+                continue
+            self.chk_pattern(pid, RE_CHG_ID, f"{p}.plan-id")
+            if pid in seen:
+                self.err(f"{p}: duplicate plan-id {pid!r}")
+            seen.add(pid)
+            p = f"maintenance-plans.plan[{pid}]"
+            for k in ("title", "scheduled-start", "scheduled-end"):
+                if not pl.get(k):
+                    self.err(f"{p}: missing mandatory leaf {k!r}")
+            if "status" in pl:
+                self.chk_enum(pl["status"], PLAN_STATUS, f"{p}.status")
+            if "risk-level" in pl:
+                self.chk_enum(pl["risk-level"], RISK_LEVEL, f"{p}.risk-level")
+            for k in ("reason", "requested-by", "description", "created-by"):
+                if k in pl and not isinstance(pl[k], str):
+                    self.err(f"{p}.{k}: expected string")
+            devs = _list(pl.get("affected-device"))
+            if not devs:
+                self.err(f"{p}.affected-device: at least one entry is required (min-elements 1)")
+            dseen: set[str] = set()
+            for j, d in enumerate(devs):
+                dp = f"{p}.affected-device[{j}]"
+                did = _dict(d).get("device-id")
+                if not did:
+                    self.err(f"{dp}: missing required key 'device-id'")
+                    continue
+                self.chk_pattern(did, RE_DEVICE_ID, f"{dp}.device-id")
+                if did in dseen:
+                    self.err(f"{dp}: duplicate device-id {did!r}")
+                dseen.add(did)
+                if "scope" in d:
+                    self.chk_enum(d["scope"], MAINT_SCOPE, f"{dp}.scope")
+            tseen: set[str] = set()
+            for j, dc in enumerate(_list(pl.get("decision"))):
+                dp = f"{p}.decision[{j}]"
+                dc = _dict(dc)
+                topic = dc.get("topic")
+                if not isinstance(topic, str) or not topic:
+                    self.err(f"{dp}: missing required key 'topic'")
+                    continue
+                if topic in tseen:
+                    self.err(f"{dp}: duplicate topic {topic!r}")
+                tseen.add(topic)
+                if not isinstance(dc.get("choice"), str) or not dc.get("choice"):
+                    self.err(f"{dp}.choice: missing (mandatory)")
+                alt = dc.get("alternative")
+                if alt is not None and (not isinstance(alt, list) or not all(isinstance(a, str) for a in alt)):
+                    self.err(f"{dp}.alternative: expected a list of strings")
+                if "decided-on" in dc:
+                    self.chk_pattern(str(dc["decided-on"]), RE_DATE, f"{dp}.decided-on")
+
     # ── entry point ───────────────────────────────────────────────────────────
 
     def validate(self) -> bool:
+        if isinstance(self.data, dict) and "maintenance-plans" in self.data and "network-model" not in self.data:
+            self._validate_maintenance(_dict(self.data["maintenance-plans"]))
+            return len(self.errors) == 0
         if not isinstance(self.data, dict) or "network-model" not in self.data:
             self.err("top-level key 'network-model' is missing")
             return False
+
+        self._walk_design_notes(self.data["network-model"], "", "network-model")
 
         self._collect_keys()
         nm = _dict(self.data["network-model"])

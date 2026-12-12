@@ -4,6 +4,8 @@ submodule iida-network-model-mgmt {
     prefix "nnm";
   }
 
+  include iida-network-model-notes;
+
   import ietf-inet-types {
     prefix "inet";
   }
@@ -21,6 +23,7 @@ submodule iida-network-model-mgmt {
         "Management-plane configuration used for reaching and operating devices:
          in-band and out-of-band management interfaces, management VLAN, and
          management/monitoring loopbacks.";
+      uses design-note;
 
       leaf management-vlan {
         type leafref {
@@ -31,6 +34,7 @@ submodule iida-network-model-mgmt {
 
       list device-management {
         key "device-id";
+        uses design-note;
         description "Per-device management-plane settings.";
         leaf device-id {
           type leafref {

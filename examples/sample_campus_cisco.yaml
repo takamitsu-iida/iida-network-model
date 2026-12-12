@@ -9,8 +9,18 @@
 # ポートチャネルの L2 設定は、lag-id と同じ名前のインタフェース (Port-channel1) を device/interface に置き、
 # layer2-interface-config で設定する。メンバーポートには L2 設定を書かない (ポートチャネルの設定を使う)。
 # SVI は Vlan<番号> のインタフェースを device/interface に置き、layer3-interface-config でアドレスを設定する。
+#
+# design-note (iida-network-model-notes) は「なぜこうしているか」の記録で、コンフィグには入らない。
+# この例の意図・決めた人・日付は架空のもの (書き方の見本)。
 
 network-model:
+  design-note:
+    intent: |
+      本社 A 棟のキャンパス LAN。コア 1 台に各フロアのスイッチを L2 で集約し、ルーティングはコアだけで行う
+      (フロアスイッチは L2 のみ)。インターネットと拠点間は WAN ルータ経由で、コアは既定経路を WAN ルータへ向ける。
+    decided-by: "情報システム部 ネットワーク担当"
+    decided-on: "2026-04-01"
+    reference: ["本社 LAN 更改 基本設計書 第 1.2 版"]
   physical-layer:
     device:
       - device-id: "wan-rtr01"
@@ -155,10 +165,24 @@ network-model:
   layer2-layer:
     vlan:
       - {vlan-id: 10, name: "OFFICE"}
-      - {vlan-id: 20, name: "VOICE"}
+      - vlan-id: 20
+        name: "VOICE"
+        design-note:
+          intent: "IP 電話をデータと別の VLAN に分ける。電話の通話品質の優先制御と、電話機の DHCP のオプションを分けるため。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
       - {vlan-id: 99, name: "MGMT"}
-      - {vlan-id: 120, name: "GUEST"}
-      - {vlan-id: 999, name: "NATIVE-UNUSED"}
+      - vlan-id: 120
+        name: "GUEST"
+        design-note:
+          intent: "来客用。社内のサーバーへは届かないようにする前提 (WAN ルータ側のフィルタで制御。このモデルの範囲外)。"
+          decided-by: "情報セキュリティ委員会"
+          decided-on: "2026-04-15"
+      - vlan-id: 999
+        name: "NATIVE-UNUSED"
+        design-note:
+          intent: "トランクのネイティブ VLAN を、どこでも使わない VLAN にする (VLAN ホッピング対策)。この VLAN にポートを割り当てない。"
+          reference: ["社内ネットワーク セキュリティ基準 4.3"]
 
     layer2-interface-config:
       # core-sw01
@@ -170,6 +194,10 @@ network-model:
       - device-id: "core-sw01"
         interface-id: "GigabitEthernet1/0/48"
         l2-mode: trunk
+        design-note:
+          intent: "floor2-sw01 (C9200L) へのアップリンクは 1 本。フロア 2 は席数が少なく、障害時はフロア単位の停止を許容すると決めた (ポートチャネルにしない)。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
         trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
         native-vlan: 999
       - device-id: "core-sw01"
@@ -216,6 +244,10 @@ network-model:
       - device-id: "core-sw01"
         lag-id: "Port-channel1"
         mode: lacp-active
+        design-note:
+          intent: "floor1-sw01 は席数が多いので 10G を 2 本束ねる。片方の光モジュール・ケーブルの故障でもフロアが止まらないようにするため。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
         member-interface:
           - interface-id: "TenGigabitEthernet1/1/1"
           - interface-id: "TenGigabitEthernet1/1/2"
@@ -258,6 +290,8 @@ network-model:
       - device-id: "core-sw01"
         destination-prefix: "0.0.0.0/0"
         next-hop: "10.255.0.1"
+        design-note:
+          intent: "WAN ルータは 1 台で経路は 1 つなので、動的ルーティングは使わず静的な既定経路にする。"
 
   management:
     management-vlan: 99
