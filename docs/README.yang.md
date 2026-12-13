@@ -87,8 +87,10 @@ network-model
     ├── region[]                   # 地域 (parent で入れ子)
     ├── site-type[]                # 拠点の型 (標準の設計)
     ├── site[]                     # 拠点 (site-type・region・address)
-    └── circuit[]                  # WAN の回線 (carrier・service-type・network・bandwidth-mbps・role)
-        └── endpoint[]             # 収容する拠点と機器・インタフェース (1 か 2)
+    ├── circuit[]                  # WAN の回線 (carrier・service-type・network・bandwidth-mbps・role)
+    │   └── endpoint[]             # 収容する拠点と機器・インタフェース (1 か 2)
+    └── overlay[]                  # 回線の上の論理の網 (ipsec・gre・dmvpn・sd-wan。topology・underlay の網)
+        └── member[]               # 参加する拠点と役割 (hub・spoke・peer)
 ```
 
 ---
@@ -503,6 +505,22 @@ module: iida-network-model
               +--rw site-id         -> ../../../site/site-id
               +--rw device-id?      -> /network-model/physical-layer/device/device-id
               +--rw interface-id?   -> /network-model/physical-layer/device[nnm:device-id=current()/../device-id]/interface/interface-id
+        +--rw overlay* [overlay-id]
+           +--rw design-note!
+           |  +--rw intent        string
+           |  +--rw decided-by?   string
+           |  +--rw decided-on?   string
+           |  +--rw change-id?    string
+           |  +--rw reference*    string
+           +--rw overlay-id     string
+           +--rw name?          string
+           +--rw type?          enumeration
+           +--rw topology?      enumeration
+           +--rw underlay*      string
+           +--rw description?   string
+           +--rw member* [site-id]
+              +--rw site-id    -> ../../../site/site-id
+              +--rw role?      enumeration
 ```
 
 <br><br>

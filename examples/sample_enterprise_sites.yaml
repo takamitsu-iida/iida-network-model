@@ -166,6 +166,19 @@ network-model:
       - site-id: KOBE
         device-id: kobe-rt-01
         interface-id: GigabitEthernet0/0/1
+    overlay:
+    - overlay-id: ipsec-backup
+      name: インターネット VPN (予備)
+      type: ipsec
+      topology: hub-and-spoke
+      underlay: [internet]
+      description: IP-VPN が止まったとき、拠点からインターネット経由で本社へ IPsec でつなぐ
+      member:
+      - site-id: HQ
+        role: hub
+      - site-id: OSAKA
+      - site-id: YOKOHAMA
+      - site-id: KOBE
   physical-layer:
     device:
     - device-id: hq-rt-01

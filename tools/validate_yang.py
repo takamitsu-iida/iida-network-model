@@ -11,7 +11,7 @@ Checks:
   - mandatory leaves (bgp/local-asn, fhr/action …)
   - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
-  - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, and the
+  - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
 
@@ -56,6 +56,9 @@ PLAN_STATUS  = {"planned","in-progress","completed","cancelled"}
 MAINT_SCOPE  = {"device-only","including-links","including-downstream"}
 CIRCUIT_SVC  = {"internet","ip-vpn","wide-area-ethernet","leased-line","dark-fiber","mobile","other"}
 CIRCUIT_ROLE = {"primary","backup"}
+OVERLAY_TYPE = {"ipsec","gre","dmvpn","sd-wan","other"}
+OVERLAY_TOPO = {"hub-and-spoke","full-mesh","point-to-point"}
+OVERLAY_ROLE = {"hub","spoke","peer"}
 
 # Where design-note (iida-network-model-notes) may appear. Paths are schema paths
 # below network-model ('' is network-model itself); list indices are dropped.
@@ -72,6 +75,7 @@ DESIGN_NOTE_PARENTS = {
     "services", "services/device-services",
     "acl/acl-set", "qos/policy-set", "nat/nat-instance", "layer3-layer/routing-config/srv6/locator",
     "sites", "sites/region", "sites/site-type", "sites/site", "sites/circuit",
+    "sites/overlay",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -920,6 +924,7 @@ class Validator:
         types = ids("site-type", "type-id", RE_NAME)
         ids("site", "site-id", None)
         ids("circuit", "circuit-id", RE_NAME)
+        ids("overlay", "overlay-id", RE_NAME)
 
         parent = {}
         for r in _list(st.get("region")):
@@ -985,6 +990,44 @@ class Validator:
                     dsite = _dict(self.device_loc.get(e["device-id"])).get("site-id")
                     if dsite is not None and str(dsite) != sid:
                         self.err(f"{ep}.device-id: device {e['device-id']!r} is at site {dsite!r}, not {sid!r}")
+
+        nets = {str(_dict(c).get("network")) for c in _list(st.get("circuit")) if _dict(c).get("network")}
+        for o in _list(st.get("overlay")):
+            o = _dict(o)
+            p = f"sites.overlay[{o.get('overlay-id')}]"
+            if "type" in o:
+                self.chk_enum(o["type"], OVERLAY_TYPE, f"{p}.type")
+            topo = str(o.get("topology") or "hub-and-spoke")
+            self.chk_enum(topo, OVERLAY_TOPO, f"{p}.topology")
+            for j, u in enumerate(_list(o.get("underlay"))):
+                self.chk_pattern(str(u), RE_NAME, f"{p}.underlay[{j}]")
+                if nets and str(u) not in nets:
+                    self.warn(f"{p}.underlay[{j}]: no circuit connects to network {u!r}")
+            ms = _list(o.get("member"))
+            if not ms:
+                self.err(f"{p}.member: at least one member is required")
+            mseen: set[str] = set()
+            roles: list[str] = []
+            for j, m in enumerate(ms):
+                m = _dict(m)
+                mp = f"{p}.member[{j}]"
+                sid = m.get("site-id")
+                if sid in (None, ""):
+                    self.err(f"{mp}: missing required key 'site-id'")
+                    continue
+                sid = str(sid)
+                if sid in mseen:
+                    self.err(f"{mp}: duplicate site-id {sid!r}")
+                mseen.add(sid)
+                if sid not in (self.site_ids or set()):
+                    self.err(f"{mp}.site-id: leafref to unknown site {sid!r}")
+                role = str(m.get("role") or "spoke")
+                self.chk_enum(role, OVERLAY_ROLE, f"{mp}.role")
+                roles.append(role)
+            if topo == "hub-and-spoke" and ms and "hub" not in roles:
+                self.warn(f"{p}: hub-and-spoke overlay without a hub member")
+            if topo == "point-to-point" and len(ms) != 2:
+                self.err(f"{p}.member: a point-to-point overlay has exactly 2 members, got {len(ms)}")
 
     # ── design notes (iida-network-model-notes) ─────────────────────────────
 

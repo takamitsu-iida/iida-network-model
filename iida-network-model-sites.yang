@@ -7,7 +7,8 @@ submodule iida-network-model-sites {
   include iida-network-model-notes;
 
   description
-    "Sites, site types, regions and WAN circuits.
+    "Sites, site types, regions, WAN circuits and overlays (tunnels over the
+     circuits).
 
      An enterprise network of hundreds of sites is mostly a few standard site
      designs repeated. These lists say which site follows which design (site
@@ -202,6 +203,79 @@ submodule iida-network-model-sites {
               path "/nnm:network-model/nnm:physical-layer/nnm:device[nnm:device-id=current()/../device-id]/nnm:interface/nnm:interface-id";
             }
             description "The interface the circuit is connected to on that device.";
+          }
+        }
+      }
+
+      list overlay {
+        key "overlay-id";
+        uses design-note;
+        description
+          "A logical network carried over the WAN circuits: IPsec or GRE
+           tunnels, DMVPN, SD-WAN. Members are sites; the tunnels run between
+           hubs and spokes (hub-and-spoke), between all members (full-mesh)
+           or between the two members (point-to-point).";
+        leaf overlay-id {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description "Unique identifier of the overlay.";
+        }
+        leaf name {
+          type string { length "1..128"; }
+          description "Display name.";
+        }
+        leaf type {
+          type enumeration {
+            enum "ipsec"  { description "IPsec tunnels."; }
+            enum "gre"    { description "GRE tunnels (with or without IPsec)."; }
+            enum "dmvpn"  { description "DMVPN."; }
+            enum "sd-wan" { description "SD-WAN fabric."; }
+            enum "other";
+          }
+          description "The kind of overlay.";
+        }
+        leaf topology {
+          type enumeration {
+            enum "hub-and-spoke"  { description "Tunnels between each spoke and the hubs."; }
+            enum "full-mesh"      { description "Tunnels between every pair of members."; }
+            enum "point-to-point" { description "One tunnel between the two members."; }
+          }
+          default "hub-and-spoke";
+          description "How the tunnels connect the members.";
+        }
+        leaf-list underlay {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description
+            "The carrier networks (circuit 'network') the tunnels run over,
+             e.g., 'internet'.";
+        }
+        leaf description {
+          type string { length "1..512"; }
+          description "Free text about the overlay.";
+        }
+        list member {
+          key "site-id";
+          min-elements 1;
+          description "The sites in the overlay.";
+          leaf site-id {
+            type leafref {
+              path "../../../site/site-id";
+            }
+            description "The member site.";
+          }
+          leaf role {
+            type enumeration {
+              enum "hub"   { description "Terminates the spokes' tunnels."; }
+              enum "spoke" { description "Has tunnels to the hubs."; }
+              enum "peer"  { description "Member of a full mesh or point-to-point overlay."; }
+            }
+            default "spoke";
+            description "Role of the site in the overlay.";
           }
         }
       }
