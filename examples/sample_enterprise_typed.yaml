@@ -2,6 +2,7 @@
 #
 # 拠点の型 branch-small に型紙 (templates/branch-small.yaml) と値の既定を書き、拠点には値 (index・帯域) だけを書く。
 # 機器の無い拠点 (S001〜S003) を型紙から作る。S004 は機器を手で書いた拠点 (型紙を使わない、意図した例外)。
+# 手で書いた拠点は、その拠点の値で描いた型紙と比べて差 (足りない・多い・値の違い) を出す。
 #   ./cb model expand yang/examples/sample_enterprise_typed.yaml -o /tmp/expanded.yaml
 #   ./cb model check  yang/examples/sample_enterprise_typed.yaml
 
@@ -42,6 +43,7 @@ network-model:
         site-type: branch-small
         region: kansai
         description: 仮設の事務所。回線は工事中で、スイッチ 1 台だけ先に置く (型紙を使わない)
+        parameter: [{name: index, value: "4"}]     # 型紙と比べるときの値 (手で書いた拠点は型紙を使わないが、差は出す)
   physical-layer:
     device:
       - device-id: s004-sw-01
