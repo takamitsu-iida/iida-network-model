@@ -7,6 +7,8 @@
 #   wan_pool   : WAN の /30 を切り出すプール
 #   wan_bw     : IP-VPN の回線の帯域 (Mbps)
 # 関数: subnet(プール, 長さ, 番号)・host(部分網, 番号)・addr(部分網, 番号)
+# 書き方: 取り込み (./cb model import) が書く形に合わせる (アドレスは layer3-interface-config だけに書き、
+# device/interface の ip-address には書かない)。合わないと、取り込み直したときに型紙と違う拠点として書き出される
 {% set office = subnet(lan_pool, 24, index * 2) %}
 {% set mgmt = subnet(lan_pool, 24, index * 2 + 1) %}
 {% set wan = subnet(wan_pool, 30, index) %}
@@ -20,7 +22,7 @@ physical-layer:
       os-version: "26.1"
       role: core
       interface:
-        - {interface-id: "GigabitEthernet1/0/1", description: "to IP-VPN ({{ site }})", port-type: ethernet-copper, ip-address: "{{ addr(wan, 2) }}"}
+        - {interface-id: "GigabitEthernet1/0/1", description: "to IP-VPN ({{ site }})", port-type: ethernet-copper}
         - {interface-id: "GigabitEthernet1/0/2", description: "office", port-type: ethernet-copper}
         - {interface-id: "GigabitEthernet1/0/3", description: "office", port-type: ethernet-copper}
         - {interface-id: "Vlan10", description: "OFFICE-GW", port-type: other}
