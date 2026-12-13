@@ -28,7 +28,7 @@ network-model
 │   │   ├── (device-identification grouping)
 │   │   ├── vendor / model / os-version / serial-number
 │   │   ├── role                   # spine/leaf/core/distribution/access/border/oob
-│   │   ├── location               # site-id/building/room/rack-id/rack-unit
+│   │   ├── location               # site-id (→ sites/site)/building/floor/floor-level/room/rack-id/rack-unit
 │   │   ├── hw-revision / install-date / end-of-life-date
 │   │   ├── asn / loopback         # BGP ASN とループバックアドレス
 │   │   ├── zone                   # 図示用ゾーン名
@@ -82,6 +82,13 @@ network-model
     └── device-services[]          # 機器ごとの指定 (全体の指定を置き換える)
         ├── ntp!/server[]
         └── syslog!
+│
+└── sites                          # 拠点・拠点の型・地域・WAN の回線 (構成図と一覧のため。コンフィグには使わない)
+    ├── region[]                   # 地域 (parent で入れ子)
+    ├── site-type[]                # 拠点の型 (標準の設計)
+    ├── site[]                     # 拠点 (site-type・region・address)
+    └── circuit[]                  # WAN の回線 (carrier・service-type・network・bandwidth-mbps・role)
+        └── endpoint[]             # 収容する拠点と機器・インタフェース (1 か 2)
 ```
 
 ---
@@ -123,11 +130,13 @@ module: iida-network-model
      |  |  +--rw serial-number?          string
      |  |  +--rw role?                   enumeration
      |  |  +--rw location
-     |  |  |  +--rw site-id?     string
-     |  |  |  +--rw building?    string
-     |  |  |  +--rw room?        string
-     |  |  |  +--rw rack-id?     string
-     |  |  |  +--rw rack-unit?   uint8
+     |  |  |  +--rw site-id?       -> /network-model/sites/site/site-id
+     |  |  |  +--rw building?      string
+     |  |  |  +--rw floor?         string
+     |  |  |  +--rw floor-level?   int16
+     |  |  |  +--rw room?          string
+     |  |  |  +--rw rack-id?       string
+     |  |  |  +--rw rack-unit?     uint8
      |  |  +--rw hw-revision?            string
      |  |  +--rw install-date?           yang:date-and-time
      |  |  +--rw end-of-life-date?       yang:date-and-time
@@ -404,36 +413,96 @@ module: iida-network-model
      |        +--rw prefix-length?   uint8
      |        +--rw gateway?         inet:ip-address
      +--rw services
+     |  +--rw design-note!
+     |  |  +--rw intent        string
+     |  |  +--rw decided-by?   string
+     |  |  +--rw decided-on?   string
+     |  |  +--rw change-id?    string
+     |  |  +--rw reference*    string
+     |  +--rw ntp
+     |  |  +--rw server* [address]
+     |  |     +--rw address    inet:ip-address
+     |  |     +--rw prefer?    boolean
+     |  +--rw syslog
+     |  |  +--rw severity?   enumeration
+     |  |  +--rw server* [address]
+     |  |     +--rw address    inet:ip-address
+     |  +--rw device-services* [device-id]
+     |     +--rw design-note!
+     |     |  +--rw intent        string
+     |     |  +--rw decided-by?   string
+     |     |  +--rw decided-on?   string
+     |     |  +--rw change-id?    string
+     |     |  +--rw reference*    string
+     |     +--rw device-id      -> ../../../physical-layer/device/device-id
+     |     +--rw ntp!
+     |     |  +--rw server* [address]
+     |     |     +--rw address    inet:ip-address
+     |     |     +--rw prefer?    boolean
+     |     +--rw syslog!
+     |        +--rw severity?   enumeration
+     |        +--rw server* [address]
+     |           +--rw address    inet:ip-address
+     +--rw sites
         +--rw design-note!
         |  +--rw intent        string
         |  +--rw decided-by?   string
         |  +--rw decided-on?   string
         |  +--rw change-id?    string
         |  +--rw reference*    string
-        +--rw ntp
-        |  +--rw server* [address]
-        |     +--rw address    inet:ip-address
-        |     +--rw prefer?    boolean
-        +--rw syslog
-        |  +--rw severity?   enumeration
-        |  +--rw server* [address]
-        |     +--rw address    inet:ip-address
-        +--rw device-services* [device-id]
+        +--rw region* [region-id]
+        |  +--rw design-note!
+        |  |  +--rw intent        string
+        |  |  +--rw decided-by?   string
+        |  |  +--rw decided-on?   string
+        |  |  +--rw change-id?    string
+        |  |  +--rw reference*    string
+        |  +--rw region-id      string
+        |  +--rw name?          string
+        |  +--rw parent?        -> ../../region/region-id
+        |  +--rw description?   string
+        +--rw site-type* [type-id]
+        |  +--rw design-note!
+        |  |  +--rw intent        string
+        |  |  +--rw decided-by?   string
+        |  |  +--rw decided-on?   string
+        |  |  +--rw change-id?    string
+        |  |  +--rw reference*    string
+        |  +--rw type-id        string
+        |  +--rw name?          string
+        |  +--rw description?   string
+        +--rw site* [site-id]
+        |  +--rw design-note!
+        |  |  +--rw intent        string
+        |  |  +--rw decided-by?   string
+        |  |  +--rw decided-on?   string
+        |  |  +--rw change-id?    string
+        |  |  +--rw reference*    string
+        |  +--rw site-id        string
+        |  +--rw name?          string
+        |  +--rw site-type?     -> ../../site-type/type-id
+        |  +--rw region?        -> ../../region/region-id
+        |  +--rw address?       string
+        |  +--rw description?   string
+        +--rw circuit* [circuit-id]
            +--rw design-note!
            |  +--rw intent        string
            |  +--rw decided-by?   string
            |  +--rw decided-on?   string
            |  +--rw change-id?    string
            |  +--rw reference*    string
-           +--rw device-id      -> ../../../physical-layer/device/device-id
-           +--rw ntp!
-           |  +--rw server* [address]
-           |     +--rw address    inet:ip-address
-           |     +--rw prefer?    boolean
-           +--rw syslog!
-              +--rw severity?   enumeration
-              +--rw server* [address]
-                 +--rw address    inet:ip-address
+           +--rw circuit-id        string
+           +--rw carrier?          string
+           +--rw service-type?     enumeration
+           +--rw network?          string
+           +--rw bandwidth-mbps?   uint32
+           +--rw role?             enumeration
+           +--rw contract-id?      string
+           +--rw description?      string
+           +--rw endpoint* [site-id]
+              +--rw site-id         -> ../../../site/site-id
+              +--rw device-id?      -> /network-model/physical-layer/device/device-id
+              +--rw interface-id?   -> /network-model/physical-layer/device[nnm:device-id=current()/../device-id]/interface/interface-id
 ```
 
 <br><br>
@@ -444,7 +513,7 @@ module: iida-network-model
 
 ### `physical-layer/device`
 
-ネットワーク機器の完全な属性を保持します。`device-type` は機能分類 (router/switch/server/firewall/host/load-balancer)、`role` はファブリック内の役割 (spine/leaf/core/distribution/access/border/oob) を表し、両者は直交します。`location` は文字列ではなく `site-id/building/room/rack-id/rack-unit` に構造化されており、資産管理・保守に直接利用できます。
+ネットワーク機器の完全な属性を保持します。`device-type` は機能分類 (router/switch/server/firewall/host/load-balancer)、`role` はファブリック内の役割 (spine/leaf/core/distribution/access/border/oob) を表し、両者は直交します。`location` は文字列ではなく `site-id/building/floor/floor-level/room/rack-id/rack-unit` に構造化されており、資産管理・保守に直接利用できます。`floor` は人が呼ぶ階の名前 (例 `B1`・`3F`)、`floor-level` は階を下から積み重ねて描くための順番 (1 階が 1、地下は負。B1 は -1) で、同じ建物の同じ階の機器は同じ値を持ちます。`room` は階の中の部屋です。`site-id` は `sites/site` があればその拠点を指します (leafref、`require-instance false`。`sites/site` の無いモデルでは任意の名前を書けます)。
 
 ### `layer2-layer/link-aggregation`
 
@@ -500,6 +569,25 @@ layer2-layer:
 
 例: `examples/sample_campus_cisco.yaml` (内容は架空)。
 
+### `sites` (拠点・拠点の型・地域・WAN の回線)
+
+数百の拠点がある企業網は、少数の標準の設計 (拠点の型) の繰り返しになっていることが多いです。`sites` は、どの拠点がどの型か、どの地域にあるか、どのキャリアの回線でつながっているかを持ち、構成図を段に分けて (型ごとの構想・地域と回線の広域・1 拠点・1 台の周り) 描くことと、一覧に使います (サブモジュール `iida-network-model-sites`)。**コンフィグの生成には使いません**。
+
+| リスト | キー | 主なリーフ |
+|---|---|---|
+| `region` | `region-id` | `name`、`parent` (親の地域。入れ子にできる)、`description` |
+| `site-type` | `type-id` | `name`、`description` (どういう設計か) |
+| `site` | `site-id` | `name`、`site-type` (→ `site-type`)、`region` (→ `region`)、`address`、`description` |
+| `circuit` | `circuit-id` | `carrier`、`service-type` (internet / ip-vpn / wide-area-ethernet / leased-line / dark-fiber / mobile / other)、`network`、`bandwidth-mbps`、`role` (primary / backup)、`contract-id`、`description`、`endpoint[]` |
+
+- 機器は `physical-layer/device/location/site-id` で拠点を指します
+- 回線の `endpoint` は収容する拠点 (`site-id`、キー) と、そこで回線をつなぐ機器・インタフェース (`device-id`・`interface-id`、省略可) です。端が 2 つなら拠点どうしの直結 (広域イーサネットの 1 対 1・ダークファイバなど)、1 つならキャリアの網 (インターネット・IP-VPN のサービス) への収容で、そのときは網の名前 `network` が必須です。同じ `network` の回線は、その網でつながります
+- `region`・`site-type`・`site`・`circuit` と `sites` そのものに `design-note` を置けます
+
+`tools/validate_yang.py` は次をエラーにします: キーの抜けと重複、参照先の無い `parent`・`site-type`・`region`・回線の端の拠点と機器・インタフェース、地域の親子の輪、端が 1 つで `network` の無い回線、回線の端の機器が別の拠点にあるもの、`sites/site` があるときに一覧に無い機器の `location/site-id`、`floor` の無い `floor-level`、同じ拠点・建物・階で違う `floor-level`。
+
+例: `examples/sample_enterprise_sites.yaml` (5 拠点・4 つの型・入れ子の地域・回線 10 本。本社は B1〜4F。内容は架空)。
+
 ### 論理インタフェース (Port-channel / VLAN インタフェース) の書き方
 
 `layer2-interface-config` と `layer3-interface-config` の `interface-id` は `physical-layer/device/interface` への leafref なので、論理インタフェースも `device/interface` に置きます (`port-type: other`)。
@@ -514,6 +602,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-13   | サブモジュール `iida-network-model-sites` (`sites`: 地域 `region`・拠点の型 `site-type`・拠点 `site`・WAN の回線 `circuit`) を追加。機器の `location` に `floor`・`floor-level` を足し、`room` を階の中の部屋にし、`site-id` を `sites/site` への leafref (`require-instance false`) にした。構成図と一覧のためのもので、コンフィグの生成には使わない |
 | 2026-12-12   | サブモジュール `iida-network-model-notes` (`design-note`: なぜこうしているかの記録。`intent`・`decided-by`・`decided-on`・`change-id`・`reference`) を追加し、ネットワーク全体と主な要素 (機器・インタフェース・接続・VLAN・L2 / L3 のインタフェースの設定・リンクアグリゲーション・サブネット・VRF・静的経路・FHRP・ルートポリシー・ルーティングのプロセス・BGP のピアグループとネイバー・OSPF のエリア・BGP のセッション・管理・サービス) と、独立モジュール (acl・qos・nat・srv6) の要素に置けるようにした。コンフィグの生成には使わない |
 | 2026-12-09   | `layer3-layer/vrf` (RT と機器ごとの RD) と `layer3-interface-config/vrf`、`routing-config/isis` (NET・is-type・アドレスファミリー) とインタフェースの IS-IS (`routing/isis-enabled`・`isis-network-type`・`isis-metric`)、BGP の `neighbor/update-source`・`vpnv4-unicast`/`vpnv6-unicast`・VRF のアドレスファミリー (`bgp/vrf`)、独立モジュール `iida-network-srv6` (ロケーター・encapsulation の送信元・IS-IS / BGP が使うロケーター) を追加。`management/device-management/out-of-band/gateway` (OOB 管理のデフォルトゲートウェイ)、`services/syslog` と `services/device-services/syslog` (syslog サーバと送る重大度) を追加 |
 | 2026-12-08   | `layer2-interface-config/voice-vlan`、`layer3-interface-config/dhcp-relay-address`、`services` サブモジュール (全体・機器ごとの NTP サーバ) を追加。`bgp-session/endpoint/device-id` の leafref のパスの誤りを修正 (pyang --strict が通るように) |
@@ -697,7 +786,7 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
 |---|------|------|------|------|
 | 8  | `serial-number` | [x] | device | 資産管理・保守対応の基本情報。 |
 | 9  | `role` | [x] | device | spine/leaf/core/distribution/access/border/oob など運用上の役割。`device-type` より細粒度のファブリック役割を表現する。 |
-| 10 | `location` 構造化 | [x] | device | `site-id`/`building`/`room`/`rack-id`/`rack-unit` に分割。 |
+| 10 | `location` 構造化 | [x] | device | `site-id`/`building`/`room`/`rack-id`/`rack-unit` に分割。2026-12-13 に `floor`/`floor-level` を追加。 |
 | 11 | `install-date` / `end-of-life-date` | [x] | device | ライフサイクル管理用。 |
 | 12 | `hw-revision` | [x] | device | 同モデル内のハードウェアリビジョン差異を記録する。 |
 | 13 | `connector-type` | [ ] | interface | RJ45/SFP/SFP+/QSFP28/QSFP-DD などコネクタ形状。`port-type` と直交する。 |
@@ -706,7 +795,7 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
 | 16 | `auto-negotiate` / `duplex` | [ ] | interface | 速度・デュプレックス交渉設定。 |
 | 17 | `fec-mode` | [ ] | interface | 25G 以上の高速ポート向け Forward Error Correction モード。 |
 | 18 | `breakout-mode` | [ ] | interface | QSFP28 の 4x25G 等ブレイクアウト構成。 |
-| 19 | `circuit-id` | [ ] | physical-connection | WAN リンクの通信事業者回線番号。 |
+| 19 | `circuit-id` | [x] | sites/circuit | WAN リンクの通信事業者回線番号。2026-12-13 に `sites/circuit` (回線の一覧。`contract-id` が回線番号) として追加。 |
 | 20 | `connection-type` | [ ] | physical-connection | direct/patch-panel/cross-connect/wan など接続経路種別。 |
 | 21 | `tx-power-dbm` / `rx-power-dbm` | [ ] | physical-connection | 光リンクの設計値・疎通確認用の光学特性。 |
 

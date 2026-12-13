@@ -11,6 +11,8 @@ Checks:
   - mandatory leaves (bgp/local-asn, fhr/action …)
   - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
+  - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, and the
+    device location (site-id refers to sites/site when present, floor / floor-level)
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ RE_DATE      = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 RISK_LEVEL   = {"low","medium","high"}
 PLAN_STATUS  = {"planned","in-progress","completed","cancelled"}
 MAINT_SCOPE  = {"device-only","including-links","including-downstream"}
+CIRCUIT_SVC  = {"internet","ip-vpn","wide-area-ethernet","leased-line","dark-fiber","mobile","other"}
+CIRCUIT_ROLE = {"primary","backup"}
 
 # Where design-note (iida-network-model-notes) may appear. Paths are schema paths
 # below network-model ('' is network-model itself); list indices are dropped.
@@ -67,6 +71,7 @@ DESIGN_NOTE_PARENTS = {
     "management", "management/device-management",
     "services", "services/device-services",
     "acl/acl-set", "qos/policy-set", "nat/nat-instance", "layer3-layer/routing-config/srv6/locator",
+    "sites", "sites/region", "sites/site-type", "sites/site", "sites/circuit",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -100,6 +105,9 @@ class Validator:
         self.route_policy_names: set[str]      = set()
         self.acl_names:        set[str]        = set()
         self.qos_names:        set[str]        = set()
+        self.site_ids:         set[str] | None = None     # None: the model has no sites/site
+        self.device_loc:       dict[str, dict] = {}       # device_id → location
+        self.floor_levels:     dict[tuple, tuple] = {}    # (site, building, floor) → (level, path)
 
     # ── reporting ──────────────────────────────────────────────────────────────
 
@@ -177,11 +185,16 @@ class Validator:
             did = dev.get("device-id")
             if did:
                 self.device_ids.add(did)
+                self.device_loc[did] = _dict(dev.get("location"))
                 self.iface_ids[did] = {
                     i["interface-id"]
                     for i in _list(dev.get("interface"))
                     if i.get("interface-id")
                 }
+
+        st = _dict(nm.get("sites"))
+        if "site" in st:
+            self.site_ids = {str(_dict(x).get("site-id")) for x in _list(st.get("site")) if _dict(x).get("site-id")}
 
         l2 = _dict(nm.get("layer2-layer"))
         for vlan in _list(l2.get("vlan")):
@@ -230,6 +243,7 @@ class Validator:
             loc = _dict(dev.get("location"))
             if "rack-unit" in loc:
                 self.chk_uint(loc["rack-unit"], 1, 52, f"{p}.location.rack-unit")
+            self._check_location(loc, f"{p}.location")
 
             seen_ifids: set[str] = set()
             for j, iface in enumerate(_list(dev.get("interface"))):
@@ -861,6 +875,117 @@ class Validator:
             if "syslog" in ds:
                 self._validate_syslog(_dict(ds.get("syslog")), f"{p}.syslog")
 
+    # ── sites (iida-network-model-sites) ────────────────────────────────────
+
+    def _check_location(self, loc: dict, p: str) -> None:
+        """Device location: site-id refers to sites/site when that list exists; floor / floor-level."""
+        if "site-id" in loc and self.site_ids is not None and str(loc["site-id"]) not in self.site_ids:
+            self.err(f"{p}.site-id: leafref to unknown site {loc['site-id']!r} (not in sites/site)")
+        if "floor" in loc and (not isinstance(loc["floor"], str) or not (1 <= len(loc["floor"]) <= 32)):
+            self.err(f"{p}.floor: expected a string of 1..32 characters, got {loc['floor']!r}")
+        if "floor-level" in loc:
+            lv = loc["floor-level"]
+            if not isinstance(lv, int) or isinstance(lv, bool) or not (-20 <= lv <= 300):
+                self.err(f"{p}.floor-level: expected an integer in [-20..300], got {lv!r}")
+            elif "floor" not in loc:
+                self.err(f"{p}.floor-level: floor-level is given without floor")
+            else:
+                key = (str(loc.get("site-id", "")), str(loc.get("building", "")), str(loc["floor"]))
+                prev = self.floor_levels.setdefault(key, (lv, p))
+                if prev[0] != lv:
+                    self.err(f"{p}.floor-level: {lv} differs from {prev[0]} given for the same floor "
+                             f"{key[2]!r} (site {key[0]!r}, building {key[1]!r}) at {prev[1]}")
+
+    def _validate_sites(self, st: dict) -> None:
+        def ids(lst: str, key: str, pat: re.Pattern | None) -> set[str]:
+            seen: set[str] = set()
+            for i, x in enumerate(_list(st.get(lst))):
+                p = f"sites.{lst}[{i}]"
+                if not isinstance(x, dict):
+                    self.err(f"{p}: expected a mapping")
+                    continue
+                v = x.get(key)
+                if v in (None, ""):
+                    self.err(f"{p}: missing required key {key!r}")
+                    continue
+                v = str(v)
+                if pat:
+                    self.chk_pattern(v, pat, f"{p}.{key}")
+                if v in seen:
+                    self.err(f"{p}: duplicate {key} {v!r}")
+                seen.add(v)
+            return seen
+
+        regions = ids("region", "region-id", RE_NAME)
+        types = ids("site-type", "type-id", RE_NAME)
+        ids("site", "site-id", None)
+        ids("circuit", "circuit-id", RE_NAME)
+
+        parent = {}
+        for r in _list(st.get("region")):
+            r = _dict(r)
+            rid = str(r.get("region-id"))
+            if "parent" in r:
+                if str(r["parent"]) not in regions:
+                    self.err(f"sites.region[{rid}].parent: leafref to unknown region {r['parent']!r}")
+                else:
+                    parent[rid] = str(r["parent"])
+        for rid in parent:  # a region must not be its own ancestor
+            seen, cur = {rid}, parent.get(rid)
+            while cur:
+                if cur in seen:
+                    self.err(f"sites.region[{rid}].parent: regions form a loop through {cur!r}")
+                    break
+                seen.add(cur)
+                cur = parent.get(cur)
+
+        for s in _list(st.get("site")):
+            s = _dict(s)
+            p = f"sites.site[{s.get('site-id')}]"
+            if "site-type" in s and str(s["site-type"]) not in types:
+                self.err(f"{p}.site-type: leafref to unknown site-type {s['site-type']!r}")
+            if "region" in s and str(s["region"]) not in regions:
+                self.err(f"{p}.region: leafref to unknown region {s['region']!r}")
+
+        for c in _list(st.get("circuit")):
+            c = _dict(c)
+            p = f"sites.circuit[{c.get('circuit-id')}]"
+            if "service-type" in c:
+                self.chk_enum(c["service-type"], CIRCUIT_SVC, f"{p}.service-type")
+            if "role" in c:
+                self.chk_enum(c["role"], CIRCUIT_ROLE, f"{p}.role")
+            if "bandwidth-mbps" in c:
+                self.chk_uint(c["bandwidth-mbps"], 1, 4_294_967_295, f"{p}.bandwidth-mbps")
+            if "network" in c:
+                self.chk_pattern(str(c["network"]), RE_NAME, f"{p}.network")
+            eps = _list(c.get("endpoint"))
+            if not 1 <= len(eps) <= 2:
+                self.err(f"{p}.endpoint: expected 1 or 2 endpoints, got {len(eps)}")
+            if len(eps) == 1 and not c.get("network"):
+                self.err(f"{p}.network: mandatory when the circuit has one endpoint (the carrier network it connects to)")
+            eseen: set[str] = set()
+            for j, e in enumerate(eps):
+                e = _dict(e)
+                ep = f"{p}.endpoint[{j}]"
+                sid = e.get("site-id")
+                if sid in (None, ""):
+                    self.err(f"{ep}: missing required key 'site-id'")
+                    continue
+                sid = str(sid)
+                if sid in eseen:
+                    self.err(f"{ep}: duplicate site-id {sid!r}")
+                eseen.add(sid)
+                if sid not in (self.site_ids or set()):
+                    self.err(f"{ep}.site-id: leafref to unknown site {sid!r}")
+                if "interface-id" in e and "device-id" not in e:
+                    self.err(f"{ep}.interface-id: interface-id is given without device-id")
+                if "device-id" in e and self.chk_device_ref(e["device-id"], f"{ep}.device-id"):
+                    if "interface-id" in e:
+                        self.chk_iface_ref(e["device-id"], e["interface-id"], f"{ep}.interface-id")
+                    dsite = _dict(self.device_loc.get(e["device-id"])).get("site-id")
+                    if dsite is not None and str(dsite) != sid:
+                        self.err(f"{ep}.device-id: device {e['device-id']!r} is at site {dsite!r}, not {sid!r}")
+
     # ── design notes (iida-network-model-notes) ─────────────────────────────
 
     def _check_design_note(self, note: Any, path: str) -> None:
@@ -1006,6 +1131,9 @@ class Validator:
 
         if "services" in nm:
             self._validate_services(_dict(nm["services"]))
+
+        if "sites" in nm:
+            self._validate_sites(_dict(nm["sites"]))
 
         return len(self.errors) == 0
 

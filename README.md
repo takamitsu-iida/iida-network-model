@@ -19,6 +19,7 @@ iida-network-model/
 ├── iida-network-model-mgmt.yang
 ├── iida-network-model-services.yang  # NTP などのサービス (共通設定)
 ├── iida-network-model-notes.yang     # design-note (なぜこうしているかの記録。コンフィグには使わない)
+├── iida-network-model-sites.yang     # 拠点・拠点の型・地域・WAN の回線 (構成図と一覧のため。コンフィグには使わない)
 ├── iida-network-acl.yang
 ├── iida-network-nat.yang
 ├── iida-network-qos.yang

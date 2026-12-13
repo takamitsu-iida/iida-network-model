@@ -103,16 +103,34 @@ submodule iida-network-model-physical {
         container location {
           description "Structured physical location of the device.";
           leaf site-id {
-            type string { length "1..64"; }
-            description "Site or campus identifier.";
+            type leafref {
+              path "/nnm:network-model/nnm:sites/nnm:site/nnm:site-id";
+              require-instance false;
+            }
+            description
+              "Site or campus identifier. When the model has sites/site, this
+               names one of them; without it, any site name may be given.";
           }
           leaf building {
             type string { length "1..64"; }
             description "Building name or code within the site.";
           }
+          leaf floor {
+            type string { length "1..32"; }
+            description
+              "Floor of the building the device is on, as people call it
+               (e.g., 'B1', '3F', 'M2F').";
+          }
+          leaf floor-level {
+            type int16 { range "-20..300"; }
+            description
+              "Order of the floor, for drawing floors stacked from the bottom:
+               ground floor 1, basements negative (B1 = -1). Devices on the same
+               floor of the same building carry the same value.";
+          }
           leaf room {
             type string { length "1..64"; }
-            description "Room or floor designation within the building.";
+            description "Room within the floor (e.g., 'MDF', 'Server room').";
           }
           leaf rack-id {
             type string { length "1..64"; }

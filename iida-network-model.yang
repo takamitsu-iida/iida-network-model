@@ -9,15 +9,27 @@ module iida-network-model {
   include iida-network-model-mgmt;
   include iida-network-model-services;
   include iida-network-model-notes;
+  include iida-network-model-sites;
 
   organization "IIDA Inc.";
   contact "takamitsu iida";
   description
     "A concise YANG model for representing network topology across physical, Layer 2, and Layer 3.
-     Composed from submodules: physical, l2, l3, mgmt, services, notes.
+     Composed from submodules: physical, l2, l3, mgmt, services, notes, sites.
      Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat,
      iida-network-srv6.";
 
+  revision "2026-12-13" {
+    description "Add the sites submodule: regions (nested), site types
+                 (standard site designs), sites (type, region, address) and
+                 WAN circuits (carrier, service type, carrier network,
+                 bandwidth, primary/backup, endpoints at sites and device
+                 interfaces). Device location gets floor (as people call it)
+                 and floor-level (order for stacking floors), room is now the
+                 room within the floor, and site-id refers to sites/site when
+                 that list is present. For diagrams and inventory only: never
+                 used to generate configuration.";
+  }
   revision "2026-12-12" {
     description "Add the notes submodule: design-note (why an element is the
                  way it is: intent, decided-by, decided-on, change-id,
@@ -84,5 +96,6 @@ module iida-network-model {
     uses layer3-layer-group;
     uses management-group;
     uses services-group;
+    uses sites-group;
   }
 }

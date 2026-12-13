@@ -1,0 +1,210 @@
+submodule iida-network-model-sites {
+  yang-version 1.1;
+  belongs-to iida-network-model {
+    prefix "nnm";
+  }
+
+  include iida-network-model-notes;
+
+  description
+    "Sites, site types, regions and WAN circuits.
+
+     An enterprise network of hundreds of sites is mostly a few standard site
+     designs repeated. These lists say which site follows which design (site
+     type), where it is (region), and which carrier circuits connect it, so that
+     tools can draw the network at several levels (the concept by site type,
+     the wide area by region and circuit, one site, one device) and list it.
+
+     Devices point to their site with physical-layer/device/location/site-id.
+
+     Documentation and diagrams only: tools that generate device
+     configurations must not read these lists.";
+
+  // ===========================================================================
+  // Sites
+  // ===========================================================================
+  grouping sites-group {
+    container sites {
+      description
+        "Regions, site types, sites and WAN circuits of the network. Used for
+         diagrams and inventory, never for device configuration.";
+      uses design-note;
+
+      list region {
+        key "region-id";
+        uses design-note;
+        description
+          "A geographic or organizational region. Regions may nest (e.g.,
+           'kanto' inside 'east-japan') through parent.";
+        leaf region-id {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description "Unique identifier of the region.";
+        }
+        leaf name {
+          type string { length "1..128"; }
+          description "Human-readable name of the region.";
+        }
+        leaf parent {
+          type leafref {
+            path "../../region/region-id";
+          }
+          description "The region this region belongs to. Omitted for a top-level region.";
+        }
+        leaf description {
+          type string { length "1..512"; }
+          description "Free text about the region.";
+        }
+      }
+
+      list site-type {
+        key "type-id";
+        uses design-note;
+        description
+          "A standard site design (e.g., 'large branch with dual circuits').
+           Sites of the same type are drawn together in the concept diagram,
+           and a site that departs from its type can be pointed out.";
+        leaf type-id {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description "Unique identifier of the site type.";
+        }
+        leaf name {
+          type string { length "1..128"; }
+          description "Human-readable name of the site type.";
+        }
+        leaf description {
+          type string { length "1..1024"; }
+          description "What the design is (scale, redundancy, circuits, services).";
+        }
+      }
+
+      list site {
+        key "site-id";
+        uses design-note;
+        description
+          "A site: an office, a branch, a data center, a campus. Devices refer to
+           it with location/site-id.";
+        leaf site-id {
+          type string { length "1..64"; }
+          description "Unique identifier of the site (same value as device location/site-id).";
+        }
+        leaf name {
+          type string { length "1..128"; }
+          description "Human-readable name of the site.";
+        }
+        leaf site-type {
+          type leafref {
+            path "../../site-type/type-id";
+          }
+          description "The standard design this site follows.";
+        }
+        leaf region {
+          type leafref {
+            path "../../region/region-id";
+          }
+          description "The region the site is in.";
+        }
+        leaf address {
+          type string { length "1..256"; }
+          description "Postal address or other description of where the site is.";
+        }
+        leaf description {
+          type string { length "1..512"; }
+          description "Free text about the site.";
+        }
+      }
+
+      list circuit {
+        key "circuit-id";
+        uses design-note;
+        description
+          "A carrier (WAN) circuit. A circuit with two endpoints connects two
+           sites directly (e.g., point-to-point wide-area Ethernet, dark fiber).
+           A circuit with one endpoint connects a site to a carrier network
+           (e.g., the Internet, an IP-VPN service) named by 'network'; circuits
+           with the same network meet in that network.";
+        leaf circuit-id {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description "Unique identifier of the circuit.";
+        }
+        leaf carrier {
+          type string { length "1..128"; }
+          description "The carrier (service provider) of the circuit.";
+        }
+        leaf service-type {
+          type enumeration {
+            enum "internet"           { description "Internet access."; }
+            enum "ip-vpn"             { description "IP-VPN (MPLS VPN) service."; }
+            enum "wide-area-ethernet" { description "Wide-area Ethernet (L2) service."; }
+            enum "leased-line"        { description "Dedicated leased line."; }
+            enum "dark-fiber"         { description "Dark fiber."; }
+            enum "mobile"             { description "Mobile (LTE / 5G) line."; }
+            enum "other";
+          }
+          description "The kind of carrier service.";
+        }
+        leaf network {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description
+            "The carrier network the circuit connects to (e.g., 'internet',
+             'ipvpn-a'). Mandatory when the circuit has one endpoint.";
+        }
+        leaf bandwidth-mbps {
+          type uint32 { range "1..max"; }
+          units "Mbps";
+          description "Contracted bandwidth of the circuit.";
+        }
+        leaf role {
+          type enumeration {
+            enum "primary" { description "The circuit normally used."; }
+            enum "backup"  { description "The circuit used when the primary fails."; }
+          }
+          description "Redundancy role of the circuit at its site(s).";
+        }
+        leaf contract-id {
+          type string { length "1..128"; }
+          description "Contract or line number given by the carrier.";
+        }
+        leaf description {
+          type string { length "1..512"; }
+          description "Free text about the circuit.";
+        }
+        list endpoint {
+          key "site-id";
+          min-elements 1;
+          max-elements 2;
+          description "The site(s) the circuit terminates at, and the device interface there.";
+          leaf site-id {
+            type leafref {
+              path "../../../site/site-id";
+            }
+            description "The site at this end.";
+          }
+          leaf device-id {
+            type leafref {
+              path "/nnm:network-model/nnm:physical-layer/nnm:device/nnm:device-id";
+            }
+            description "The device the circuit is connected to at this site.";
+          }
+          leaf interface-id {
+            type leafref {
+              path "/nnm:network-model/nnm:physical-layer/nnm:device[nnm:device-id=current()/../device-id]/nnm:interface/nnm:interface-id";
+            }
+            description "The interface the circuit is connected to on that device.";
+          }
+        }
+      }
+    }
+  }
+}
