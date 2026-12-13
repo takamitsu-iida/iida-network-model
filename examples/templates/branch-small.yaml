@@ -1,0 +1,67 @@
+# 小規模拠点の型紙 (拠点の型 branch-small。設計 configbrain の docs/sites/design.md)
+#
+# network-model の一部と同じ形に、拠点の値を Jinja2 の二重の波かっこで埋める。値は拠点の parameter (型の parameter が既定)。
+#   site / site_lc / name / region / type : 決まった名前 (site_lc は device-id に使う小文字)
+#   index      : 拠点の番号 (アドレスの割り当てに使う。並び順から振らない)
+#   lan_pool   : LAN の部分網を切り出すプール (拠点ごとに /24 を 2 つ)
+#   wan_pool   : WAN の /30 を切り出すプール
+#   wan_bw     : IP-VPN の回線の帯域 (Mbps)
+# 関数: subnet(プール, 長さ, 番号)・host(部分網, 番号)・addr(部分網, 番号)
+{% set office = subnet(lan_pool, 24, index * 2) %}
+{% set mgmt = subnet(lan_pool, 24, index * 2 + 1) %}
+{% set wan = subnet(wan_pool, 30, index) %}
+physical-layer:
+  device:
+    - device-id: "{{ site_lc }}-sw-01"
+      device-name: "{{ name }} L3 スイッチ"
+      device-type: switch
+      vendor: Cisco
+      model: "C9300-24P"
+      os-version: "26.1"
+      role: core
+      interface:
+        - {interface-id: "GigabitEthernet1/0/1", description: "to IP-VPN ({{ site }})", port-type: ethernet-copper, ip-address: "{{ addr(wan, 2) }}"}
+        - {interface-id: "GigabitEthernet1/0/2", description: "office", port-type: ethernet-copper}
+        - {interface-id: "GigabitEthernet1/0/3", description: "office", port-type: ethernet-copper}
+        - {interface-id: "Vlan10", description: "OFFICE-GW", port-type: other}
+        - {interface-id: "Vlan99", description: "MGMT-GW", port-type: other}
+
+layer2-layer:
+  vlan:
+    - {vlan-id: 10, name: "OFFICE"}
+    - {vlan-id: 99, name: "MGMT"}
+  layer2-interface-config:
+    - {device-id: "{{ site_lc }}-sw-01", interface-id: "GigabitEthernet1/0/1", l2-mode: layer3}
+    - {device-id: "{{ site_lc }}-sw-01", interface-id: "GigabitEthernet1/0/2", l2-mode: access, access-vlan: 10}
+    - {device-id: "{{ site_lc }}-sw-01", interface-id: "GigabitEthernet1/0/3", l2-mode: access, access-vlan: 10}
+
+layer3-layer:
+  ip-subnet:
+    - {subnet-id: "{{ site_lc }}-office", prefix: "{{ office }}", associated-vlan-id: 10}
+    - {subnet-id: "{{ site_lc }}-mgmt", prefix: "{{ mgmt }}", associated-vlan-id: 99}
+    - {subnet-id: "{{ site_lc }}-wan", prefix: "{{ wan }}"}
+  layer3-interface-config:
+    - device-id: "{{ site_lc }}-sw-01"
+      interface-id: "Vlan10"
+      addresses: [{ip-address: "{{ host(office, 1) }}", prefix-length: 24, associated-subnet-id: "{{ site_lc }}-office"}]
+    - device-id: "{{ site_lc }}-sw-01"
+      interface-id: "Vlan99"
+      addresses: [{ip-address: "{{ host(mgmt, 1) }}", prefix-length: 24, associated-subnet-id: "{{ site_lc }}-mgmt"}]
+    - device-id: "{{ site_lc }}-sw-01"
+      interface-id: "GigabitEthernet1/0/1"
+      addresses: [{ip-address: "{{ host(wan, 2) }}", prefix-length: 30, associated-subnet-id: "{{ site_lc }}-wan"}]
+  static-route:
+    - device-id: "{{ site_lc }}-sw-01"
+      destination-prefix: "0.0.0.0/0"
+      next-hop: "{{ host(wan, 1) }}"
+
+sites:
+  circuit:
+    - circuit-id: "vpn-{{ site_lc }}"
+      carrier: Carrier-A
+      service-type: ip-vpn
+      network: ipvpn-a
+      bandwidth-mbps: {{ wan_bw }}
+      role: primary
+      endpoint:
+        - {site-id: "{{ site }}", device-id: "{{ site_lc }}-sw-01", interface-id: "GigabitEthernet1/0/1"}

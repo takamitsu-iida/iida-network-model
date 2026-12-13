@@ -85,8 +85,8 @@ network-model
 │
 └── sites                          # 拠点・拠点の型・地域・WAN の回線 (構成図と一覧のため。コンフィグには使わない)
     ├── region[]                   # 地域 (parent で入れ子)
-    ├── site-type[]                # 拠点の型 (標準の設計)
-    ├── site[]                     # 拠点 (site-type・region・address)
+    ├── site-type[]                # 拠点の型 (標準の設計。template = 型紙の場所、parameter = 値の既定)
+    ├── site[]                     # 拠点 (site-type・region・address・parameter = 型紙に埋める値)
     ├── circuit[]                  # WAN の回線 (carrier・service-type・network・bandwidth-mbps・role)
     │   └── endpoint[]             # 収容する拠点と機器・インタフェース (1 か 2)
     └── overlay[]                  # 回線の上の論理の網 (ipsec・gre・dmvpn・sd-wan。topology・underlay の網)
@@ -473,6 +473,11 @@ module: iida-network-model
         |  +--rw type-id        string
         |  +--rw name?          string
         |  +--rw description?   string
+        |  +--rw template?      string
+        |  +--rw parameter* [name]
+        |     +--rw name           string
+        |     +--rw value?         string
+        |     +--rw description?   string
         +--rw site* [site-id]
         |  +--rw design-note!
         |  |  +--rw intent        string
@@ -486,6 +491,10 @@ module: iida-network-model
         |  +--rw region?        -> ../../region/region-id
         |  +--rw address?       string
         |  +--rw description?   string
+        |  +--rw parameter* [name]
+        |     +--rw name           string
+        |     +--rw value?         string
+        |     +--rw description?   string
         +--rw circuit* [circuit-id]
            +--rw design-note!
            |  +--rw intent        string

@@ -29,7 +29,10 @@ module iida-network-model {
                  room within the floor, and site-id refers to sites/site when
                  that list is present. Overlays (IPsec, GRE, DMVPN, SD-WAN) list
                  their member sites (hub, spoke or peer), topology and the
-                 carrier networks they run over. For diagrams and inventory only: never
+                 carrier networks they run over. A site type may name a
+                 template (YAML with placeholders) and default parameters;
+                 sites carry their own parameters, and sites without devices
+                 are built from the template of their type. For diagrams and inventory only: never
                  used to generate configuration.";
   }
   revision "2026-12-12" {

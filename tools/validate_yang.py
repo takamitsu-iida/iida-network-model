@@ -56,6 +56,7 @@ PLAN_STATUS  = {"planned","in-progress","completed","cancelled"}
 MAINT_SCOPE  = {"device-only","including-links","including-downstream"}
 CIRCUIT_SVC  = {"internet","ip-vpn","wide-area-ethernet","leased-line","dark-fiber","mobile","other"}
 CIRCUIT_ROLE = {"primary","backup"}
+RE_PARAM = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
 OVERLAY_TYPE = {"ipsec","gre","dmvpn","sd-wan","other"}
 OVERLAY_TOPO = {"hub-and-spoke","full-mesh","point-to-point"}
 OVERLAY_ROLE = {"hub","spoke","peer"}
@@ -944,9 +945,27 @@ class Validator:
                 seen.add(cur)
                 cur = parent.get(cur)
 
+        def params(obj: dict, p: str) -> None:
+            seen_p: set[str] = set()
+            for j, x in enumerate(_list(obj.get("parameter"))):
+                x = _dict(x)
+                n = x.get("name")
+                if n in (None, ""):
+                    self.err(f"{p}.parameter[{j}]: missing required key 'name'")
+                    continue
+                self.chk_pattern(str(n), RE_PARAM, f"{p}.parameter[{j}].name")
+                if str(n) in seen_p:
+                    self.err(f"{p}.parameter[{j}]: duplicate name {n!r}")
+                seen_p.add(str(n))
+
+        for t in _list(st.get("site-type")):
+            t = _dict(t)
+            params(t, f"sites.site-type[{t.get('type-id')}]")
+
         for s in _list(st.get("site")):
             s = _dict(s)
             p = f"sites.site[{s.get('site-id')}]"
+            params(s, p)
             if "site-type" in s and str(s["site-type"]) not in types:
                 self.err(f"{p}.site-type: leafref to unknown site-type {s['site-type']!r}")
             if "region" in s and str(s["region"]) not in regions:

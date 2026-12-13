@@ -24,6 +24,30 @@ submodule iida-network-model-sites {
   // ===========================================================================
   // Sites
   // ===========================================================================
+  grouping site-parameters {
+    list parameter {
+      key "name";
+      description
+        "Named values filled into the site template (e.g., index, lan-pool,
+         wan-bw). The values of a site come before the defaults of its type.";
+      leaf name {
+        type string {
+          pattern '[a-zA-Z][a-zA-Z0-9_-]*';
+          length "1..64";
+        }
+        description "Name of the value ('-' is read as '_' in the template).";
+      }
+      leaf value {
+        type string { length "0..1024"; }
+        description "The value, as text.";
+      }
+      leaf description {
+        type string { length "1..256"; }
+        description "What the value is for.";
+      }
+    }
+  }
+
   grouping sites-group {
     container sites {
       description
@@ -82,6 +106,16 @@ submodule iida-network-model-sites {
           type string { length "1..1024"; }
           description "What the design is (scale, redundancy, circuits, services).";
         }
+        leaf template {
+          type string { length "1..256"; }
+          description
+            "Path of the site template, relative to the model file: a YAML
+             fragment of network-model with placeholders filled from the
+             parameters of each site. A site of this type with no devices of
+             its own is built from the template; a site with devices written by
+             hand does not use it.";
+        }
+        uses site-parameters;
       }
 
       list site {
@@ -118,6 +152,7 @@ submodule iida-network-model-sites {
           type string { length "1..512"; }
           description "Free text about the site.";
         }
+        uses site-parameters;
       }
 
       list circuit {
