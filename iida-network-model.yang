@@ -19,6 +19,12 @@ module iida-network-model {
      Extended by independent modules: iida-network-acl, iida-network-qos, iida-network-nat,
      iida-network-srv6.";
 
+  revision "2026-12-15" {
+    description "Add layer2-layer/spanning-tree: the spanning-tree mode of the
+                 network and per-device overrides (rapid-pvst / pvst / mst).
+                 Written explicitly because the default differs by platform.";
+  }
+
   revision "2026-12-13" {
     description "Add the sites submodule: regions (nested), site types
                  (standard site designs), sites (type, region, address) and

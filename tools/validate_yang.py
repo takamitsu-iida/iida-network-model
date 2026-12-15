@@ -31,6 +31,7 @@ DEVICE_TYPE  = {"router","switch","server","firewall","host","load-balancer"}
 DEVICE_ROLE  = {"spine","leaf","core","distribution","access","border","oob","other"}
 PORT_TYPE    = {"ethernet","ethernet-copper","ethernet-fiber","serial","other"}
 L2_MODE      = {"access","trunk","layer3"}
+STP_MODE = {"rapid-pvst","pvst","mst"}
 LAG_MODE     = {"static","lacp-active","lacp-passive"}
 LACP_RATE    = {"slow","fast"}
 FHR_PROTO    = {"vrrp","hsrp","glbp"}
@@ -67,6 +68,7 @@ DESIGN_NOTE_PARENTS = {
     "",
     "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
     "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
+    "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/device",
     "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
     "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
     "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
@@ -352,6 +354,29 @@ class Validator:
                 self.chk_vlan_ref(l2if["native-vlan"], f"{p}.native-vlan")
 
         seen_lag: set[tuple] = set()
+        # spanning-tree (network-wide mode and per-device overrides)
+        stp = l2.get("spanning-tree")
+        if stp is not None and not isinstance(stp, dict):
+            self.err("layer2-layer.spanning-tree: must be a mapping")
+        elif stp:
+            if stp.get("mode") is not None:
+                self.chk_enum(stp["mode"], STP_MODE, "layer2-layer.spanning-tree.mode")
+            seen_stp = set()
+            for i, x in enumerate(_list(stp.get("device"))):
+                did = x.get("device-id")
+                p = f"layer2-layer.spanning-tree.device[{did if did else i}]"
+                if not did:
+                    self.err(f"{p}: missing key 'device-id'")
+                    continue
+                if did in seen_stp:
+                    self.err(f"{p}: duplicate device-id")
+                seen_stp.add(did)
+                self.chk_device_ref(did, p)
+                if x.get("mode") is None:
+                    self.err(f"{p}: 'mode' is mandatory")
+                else:
+                    self.chk_enum(x["mode"], STP_MODE, f"{p}.mode")
+
         for i, lag in enumerate(_list(l2.get("link-aggregation"))):
             p = f"layer2-layer.link-aggregation[{i}]"
             did = lag.get("device-id")

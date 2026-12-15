@@ -12,6 +12,21 @@ submodule iida-network-model-l2 {
   // ===========================================================================
   // Layer 2
   // ===========================================================================
+  typedef spanning-tree-mode {
+    type enumeration {
+      enum "rapid-pvst" {
+        description "Rapid spanning tree (802.1w) with one instance per VLAN (Cisco Rapid PVST+, AOS-CX RPVST+).";
+      }
+      enum "pvst" {
+        description "Spanning tree (802.1D) with one instance per VLAN (Cisco PVST+).";
+      }
+      enum "mst" {
+        description "Multiple spanning tree (802.1s, MSTP).";
+      }
+    }
+    description "Spanning-tree mode, named independently of the vendor keyword.";
+  }
+
   grouping layer2-layer-group {
     container layer2-layer {
       description "Details about VLANs and Layer 2 configurations.";
@@ -177,6 +192,36 @@ submodule iida-network-model-l2 {
               length "1..128";
             }
             description "Corresponding aggregate interface id on the peer device.";
+          }
+        }
+      }
+
+      container spanning-tree {
+        uses design-note;
+        description
+          "Loop prevention on the switches. Written explicitly because the
+           default differs by platform (some run a per-VLAN rapid spanning
+           tree out of the box, some ship with spanning tree disabled and
+           default to MSTP). A design that does not say it relies on the
+           default of the platform it was first built for.";
+        leaf mode {
+          type spanning-tree-mode;
+          description "Spanning-tree mode of every switch that has no entry in the device list.";
+        }
+        list device {
+          key "device-id";
+          uses design-note;
+          description "Spanning-tree mode of one switch (overrides the network-wide mode).";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "Reference to the physical device.";
+          }
+          leaf mode {
+            type spanning-tree-mode;
+            mandatory true;
+            description "Spanning-tree mode of this switch.";
           }
         }
       }
