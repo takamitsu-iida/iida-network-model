@@ -1,0 +1,145 @@
+# Cisco Catalyst SD-WAN の小規模な検証環境の例 — エッジ 2 台 (2 拠点)、トランスポートはインターネットと MPLS
+#
+# configbrain2 の入力の例 (台帳 c8000v-sdwan1718: Catalyst 8000V / IOS XE Catalyst SD-WAN 17.18)。
+# CML のラボ (Cisco の catalyst-sdwan-lab で立てたもの) のエッジ 2 台と同じ設計。出力は SD-WAN Manager の CLI テンプレート。
+#   SD-WAN の値 : sites/overlay (type: sd-wan) の sd-wan (組織名・Validator・網ごとの色) と、member の
+#                 sd-wan-site-id・edge (機器のシステム IP・OMP で広告する経路)
+#   トランスポート: 書かない。回線 (sites/circuit) の端点のインタフェースが、その回線の網の色のトランスポートになる
+#   サービス側  : VRF 1 (SD-WAN のサービス側の VPN は番号)。エッジの LAN のインタフェースを VRF 1 に入れる
+#
+#     Edge01 (site 1)                 Edge02 (site 2)
+#      Gi1 --- INET (biz-internet) --- Gi1
+#      Gi2 --- MPLS (mpls) ----------- Gi2
+#      Gi3 (VRF 1) 192.168.1.1/24      Gi3 (VRF 1) 192.168.2.1/24
+
+network-model:
+  sites:
+    site:
+      - {site-id: SITE1, name: 拠点 1}
+      - {site-id: SITE2, name: 拠点 2}
+    circuit:
+      - circuit-id: inet-site1
+        service-type: internet
+        network: internet
+        role: primary
+        endpoint: [{site-id: SITE1, device-id: Edge01, interface-id: GigabitEthernet1}]
+      - circuit-id: mpls-site1
+        service-type: ip-vpn
+        network: mpls-a
+        role: primary
+        endpoint: [{site-id: SITE1, device-id: Edge01, interface-id: GigabitEthernet2}]
+      - circuit-id: inet-site2
+        service-type: internet
+        network: internet
+        role: primary
+        endpoint: [{site-id: SITE2, device-id: Edge02, interface-id: GigabitEthernet1}]
+      - circuit-id: mpls-site2
+        service-type: ip-vpn
+        network: mpls-a
+        role: primary
+        endpoint: [{site-id: SITE2, device-id: Edge02, interface-id: GigabitEthernet2}]
+    overlay:
+      - overlay-id: sdwan-main
+        name: SD-WAN
+        type: sd-wan
+        topology: full-mesh
+        underlay: [internet, mpls-a]
+        sd-wan:
+          organization-name: cml-sdwan-lab-tool
+          validator: {address: validator.sdwan.local, port: 12346}
+          transport:
+            - {network: internet, color: biz-internet, restrict: true, allow-service: [dhcp, dns, icmp, https]}
+            - {network: mpls-a, color: mpls, restrict: true, allow-service: [dhcp, dns, icmp, https]}
+        member:
+          - site-id: SITE1
+            role: peer
+            sd-wan-site-id: 1
+            edge:
+              - {device-id: Edge01, system-ip: 10.0.0.1, advertise: [connected, static]}
+          - site-id: SITE2
+            role: peer
+            sd-wan-site-id: 2
+            edge:
+              - {device-id: Edge02, system-ip: 10.0.0.2, advertise: [connected, static]}
+
+  physical-layer:
+    device:
+      - device-id: Edge01
+        device-name: Edge01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: "IOS XE Catalyst SD-WAN 17.18.2"
+        role: border
+        location: {site-id: SITE1}
+        interface:
+          - {interface-id: GigabitEthernet1, description: INET, port-type: ethernet}
+          - {interface-id: GigabitEthernet2, description: MPLS, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+      - device-id: Edge02
+        device-name: Edge02
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: "IOS XE Catalyst SD-WAN 17.18.2"
+        role: border
+        location: {site-id: SITE2}
+        interface:
+          - {interface-id: GigabitEthernet1, description: INET, port-type: ethernet}
+          - {interface-id: GigabitEthernet2, description: MPLS, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+
+  # ログインと名前解決 (CLI テンプレートは機器のコンフィグの全体なので、書かないと機器から消える)。
+  # パスワードは書かない: secret-ref は名前だけで、テンプレートの変数 {{admin_secret}} になる (付けるときに人が入れる)
+  management:
+    access:
+      user:
+        - {name: admin, privilege: 15, secret-ref: admin_secret}
+      login-authentication: [local]
+      exec-authorization: [local]
+      remote-login:
+        protocol: [ssh]
+
+  services:
+    dns:
+      server: [{address: "172.16.1.254"}, {address: "172.16.2.254"}]    # Validator を名前で指定しているので要る
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: inet, prefix: "172.16.1.0/24", description: "INET (下回り)"}
+      - {subnet-id: mpls, prefix: "172.16.2.0/24", description: "MPLS (下回り)"}
+      - {subnet-id: lan-site1, prefix: "192.168.1.0/24", description: "拠点 1 の LAN"}
+      - {subnet-id: lan-site2, prefix: "192.168.2.0/24", description: "拠点 2 の LAN"}
+    vrf:
+      - name: "1"
+        description: "サービス側の VPN 1"
+        address-family: [ipv4-unicast, ipv6-unicast]
+        device:
+          - {device-id: Edge01}
+          - {device-id: Edge02}
+    layer3-interface-config:
+      - device-id: Edge01
+        interface-id: GigabitEthernet1
+        addresses: [{ip-address: "172.16.1.1", prefix-length: 24, associated-subnet-id: inet}]
+      - device-id: Edge01
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: "172.16.2.1", prefix-length: 24, associated-subnet-id: mpls}]
+      - device-id: Edge01
+        interface-id: GigabitEthernet3
+        vrf: "1"
+        addresses: [{ip-address: "192.168.1.1", prefix-length: 24, associated-subnet-id: lan-site1}]
+      - device-id: Edge02
+        interface-id: GigabitEthernet1
+        addresses: [{ip-address: "172.16.1.2", prefix-length: 24, associated-subnet-id: inet}]
+      - device-id: Edge02
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: "172.16.2.2", prefix-length: 24, associated-subnet-id: mpls}]
+      - device-id: Edge02
+        interface-id: GigabitEthernet3
+        vrf: "1"
+        addresses: [{ip-address: "192.168.2.1", prefix-length: 24, associated-subnet-id: lan-site2}]
+    static-route:
+      - {device-id: Edge01, destination-prefix: "0.0.0.0/0", next-hop: "172.16.1.254"}
+      - {device-id: Edge01, destination-prefix: "0.0.0.0/0", next-hop: "172.16.2.254"}
+      - {device-id: Edge02, destination-prefix: "0.0.0.0/0", next-hop: "172.16.1.254"}
+      - {device-id: Edge02, destination-prefix: "0.0.0.0/0", next-hop: "172.16.2.254"}

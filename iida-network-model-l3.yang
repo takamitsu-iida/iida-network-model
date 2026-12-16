@@ -245,8 +245,11 @@ submodule iida-network-model-l3 {
           }
           leaf rd {
             type route-distinguisher;
-            mandatory true;
-            description "Route distinguisher of the VRF on this device.";
+            description
+              "Route distinguisher of the VRF on this device. Required for
+               MPLS / SRv6 L3VPN PEs (the configuration generator checks
+               it); omitted on SD-WAN edges, where the service VPN has no
+               configured RD.";
           }
         }
       }

@@ -17,6 +17,66 @@ submodule iida-network-model-mgmt {
   // ===========================================================================
   // Management Plane
   // ===========================================================================
+  grouping access-settings {
+    description
+      "How operators log in to a device. Passwords are never written in the
+       model: 'secret-ref' is only the name of the secret, and the value is
+       supplied when the configuration is applied. Platform-specific values
+       (e.g., the VTY line numbers) are not written here either.";
+    list user {
+      key "name";
+      description "Local users.";
+      leaf name {
+        type string { length "1..64"; }
+        description "User name.";
+      }
+      leaf privilege {
+        type uint8 { range "0..15"; }
+        description "Privilege level.";
+      }
+      leaf secret-ref {
+        type string {
+          pattern '[A-Za-z_][A-Za-z0-9_]*';
+          length "1..64";
+        }
+        description
+          "Name of the user's password (not the value). The generator turns it
+           into a variable of the delivery form, e.g., a template variable.";
+      }
+    }
+    leaf-list login-authentication {
+      type string { length "1..64"; }
+      ordered-by user;
+      description
+        "Login authentication methods, in the order tried: 'local' or the
+         name of a server group.";
+    }
+    leaf-list exec-authorization {
+      type string { length "1..64"; }
+      ordered-by user;
+      description "EXEC (shell) authorization methods, in the order tried.";
+    }
+    container remote-login {
+      presence "Remote login is configured.";
+      description "Remote (VTY) login.";
+      leaf-list protocol {
+        type enumeration {
+          enum "ssh";
+          enum "telnet";
+        }
+        description "Accepted protocols.";
+      }
+      leaf idle-timeout-minutes {
+        type uint16 { range "0..35791"; }
+        description "Idle timeout in minutes.";
+      }
+      leaf source-acl {
+        type string { length "1..64"; }
+        description "ACL (acl/acl-set name) of the sources allowed to log in.";
+      }
+    }
+  }
+
   grouping management-group {
     container management {
       description
@@ -30,6 +90,11 @@ submodule iida-network-model-mgmt {
           path "../../layer2-layer/vlan/vlan-id";
         }
         description "Global VLAN used for in-band management traffic.";
+      }
+
+      container access {
+        description "Login settings of every device unless overridden per device.";
+        uses access-settings;
       }
 
       list device-management {
@@ -65,6 +130,11 @@ submodule iida-network-model-mgmt {
         leaf management-loopback {
           type inet:ip-prefix;
           description "Loopback dedicated to management/monitoring reachability.";
+        }
+        container access {
+          presence "Use these login settings instead of management/access.";
+          description "Login settings for this device (replaces management/access as a whole).";
+          uses access-settings;
         }
         container out-of-band {
           description "Dedicated out-of-band (OOB) management access.";

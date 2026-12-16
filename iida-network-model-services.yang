@@ -63,6 +63,18 @@ submodule iida-network-model-services {
     }
   }
 
+  grouping dns-servers {
+    list server {
+      key "address";
+      ordered-by user;
+      description "Name servers the device resolves names with, in order.";
+      leaf address {
+        type inet:ip-address;
+        description "IP address of the name server.";
+      }
+    }
+  }
+
   // ===========================================================================
   // Services
   // ===========================================================================
@@ -81,6 +93,11 @@ submodule iida-network-model-services {
         uses syslog-servers;
       }
 
+      container dns {
+        description "Name servers used by every device unless overridden per device.";
+        uses dns-servers;
+      }
+
       list device-services {
         key "device-id";
         uses design-note;
@@ -95,6 +112,12 @@ submodule iida-network-model-services {
           presence "Use these NTP servers instead of services/ntp.";
           description "NTP servers for this device (replaces services/ntp).";
           uses ntp-servers;
+        }
+
+        container dns {
+          presence "Use these name servers instead of services/dns.";
+          description "Name servers for this device (replaces services/dns).";
+          uses dns-servers;
         }
 
         container syslog {

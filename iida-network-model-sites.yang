@@ -293,6 +293,62 @@ submodule iida-network-model-sites {
           type string { length "1..512"; }
           description "Free text about the overlay.";
         }
+        container sd-wan {
+          when "../type = 'sd-wan'";
+          description
+            "Fabric-wide SD-WAN values (used to build the edge configuration).
+             Which interface of an edge is a transport is not written here:
+             it is the circuit endpoint, and the circuit's 'network' selects
+             the transport entry (color).";
+          leaf organization-name {
+            type string { length "1..128"; }
+            description "Organization name of the fabric.";
+          }
+          container validator {
+            description "The validator (orchestrator) the edges contact first.";
+            leaf address {
+              type string { length "1..255"; }
+              description "IP address or DNS name.";
+            }
+            leaf port {
+              type uint16 { range "1..65535"; }
+              description "Port (omit for the platform default).";
+            }
+          }
+          list transport {
+            key "network";
+            description "Per carrier network: the tunnel color and what it accepts.";
+            leaf network {
+              type string {
+                pattern '[a-zA-Z0-9_.-]+';
+                length "1..64";
+              }
+              description "The carrier network (circuit 'network').";
+            }
+            leaf color {
+              type string {
+                pattern '[a-z0-9-]+';
+                length "1..32";
+              }
+              mandatory true;
+              description "Tunnel color, e.g., 'biz-internet', 'mpls'.";
+            }
+            leaf restrict {
+              type boolean;
+              default "false";
+              description "Build tunnels only to the same color.";
+            }
+            leaf-list allow-service {
+              type string {
+                pattern '[a-z0-9-]+';
+                length "1..32";
+              }
+              description
+                "Services accepted on the transport, e.g., 'dhcp', 'dns',
+                 'icmp', 'https'. Omit for the platform default.";
+            }
+          }
+        }
         list member {
           key "site-id";
           min-elements 1;
@@ -311,6 +367,37 @@ submodule iida-network-model-sites {
             }
             default "spoke";
             description "Role of the site in the overlay.";
+          }
+          leaf sd-wan-site-id {
+            type uint32 { range "1..4294967295"; }
+            description "SD-WAN site identifier of the site (sd-wan overlays).";
+          }
+          list edge {
+            key "device-id";
+            description
+              "The devices of the site that join the overlay (sd-wan
+               overlays: the edge routers).";
+            leaf device-id {
+              type string { length "1..64"; }
+              description "The device (physical-layer device-id).";
+            }
+            leaf system-ip {
+              type string {
+                pattern '[0-9]{1,3}(\.[0-9]{1,3}){3}';
+              }
+              description "SD-WAN system IP of the device.";
+            }
+            leaf-list advertise {
+              type enumeration {
+                enum "connected";
+                enum "static";
+                enum "ospf";
+                enum "bgp";
+              }
+              description
+                "Route types of the service VPNs the edge advertises into
+                 the overlay (first version: the same for every VRF).";
+            }
           }
         }
       }

@@ -50,6 +50,10 @@ RE_IF_ID     = re.compile(r'^[a-zA-Z0-9_./-]+$')
 RE_RD_RT     = re.compile(r'^(?:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+):[0-9]+$')
 RE_ISIS_NET  = re.compile(r'^[0-9a-fA-F]{2}(?:\.[0-9a-fA-F]{4}){3,9}\.00$')
 RE_NAME      = re.compile(r'^[a-zA-Z0-9_.-]+$')
+RE_SECRET_REF = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')
+RE_SYSTEM_IP = re.compile(r'^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
+RE_SDWAN_WORD = re.compile(r'^[a-z0-9-]{1,32}$')
+SDWAN_ADVERTISE = {"connected","static","ospf","bgp"}
 RE_CHG_ID    = re.compile(r'^CHG-[0-9]{4}-[0-9]+$')
 RE_DATE      = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 RISK_LEVEL   = {"low","medium","high"}
@@ -525,9 +529,7 @@ class Validator:
                     self.err(f"{vp}: duplicate device-id {vdid!r}")
                 seen_vd.add(vdid)
                 self.chk_device_ref(vdid, f"{vp}.device-id")
-                if "rd" not in vd:
-                    self.err(f"{vp}: missing mandatory leaf 'rd'")
-                else:
+                if "rd" in vd:          # optional: required on L3VPN PEs (checked by the generator), absent on SD-WAN edges
                     self.chk_pattern(str(vd["rd"]), RE_RD_RT, f"{vp}.rd")
 
         # static-route
@@ -700,6 +702,8 @@ class Validator:
             self.chk_vlan_ref(mgmt["management-vlan"], "management.management-vlan")
 
         seen_dm: set[str] = set()
+        if "access" in mgmt:
+            self._validate_access(_dict(mgmt.get("access")), "management.access")
         for i, dm in enumerate(_list(mgmt.get("device-management"))):
             p   = f"management.device-management[{i}]"
             did = dm.get("device-id")
@@ -711,6 +715,8 @@ class Validator:
                 seen_dm.add(did)
                 p = f"management.device-management[{did}]"
                 self.chk_device_ref(did, f"{p}.device-id")
+            if "access" in dm:
+                self._validate_access(_dict(dm.get("access")), f"{p}.access")
             if "management-ip-address" in dm:
                 self.chk_ip_address(dm["management-ip-address"], f"{p}.management-ip-address")
             if "management-prefix-length" in dm:
@@ -885,8 +891,48 @@ class Validator:
                 self.err(f"{sp}: duplicate address {addr}")
             seen.add(str(addr))
 
+    def _validate_dns(self, dns: dict, p: str) -> None:
+        seen: set[str] = set()
+        for j, srv in enumerate(_list(dns.get("server"))):
+            srv = _dict(srv)
+            addr = srv.get("address")
+            if not addr:
+                self.err(f"{p}.server[{j}]: missing required key 'address'")
+                continue
+            self.chk_ip_address(addr, f"{p}.server[{addr}].address")
+            if str(addr) in seen:
+                self.err(f"{p}.server[{addr}]: duplicate address {addr}")
+            seen.add(str(addr))
+
+    def _validate_access(self, acc: dict, p: str) -> None:
+        seen: set[str] = set()
+        for j, u in enumerate(_list(acc.get("user"))):
+            u = _dict(u)
+            name = u.get("name")
+            if not name:
+                self.err(f"{p}.user[{j}]: missing required key 'name'")
+                continue
+            if str(name) in seen:
+                self.err(f"{p}.user[{name}]: duplicate name {name!r}")
+            seen.add(str(name))
+            if "privilege" in u:
+                self.chk_uint(u["privilege"], 0, 15, f"{p}.user[{name}].privilege")
+            if "secret-ref" in u:
+                self.chk_pattern(str(u["secret-ref"]), RE_SECRET_REF, f"{p}.user[{name}].secret-ref")
+            for k in ("secret", "password"):
+                if k in u:
+                    self.err(f"{p}.user[{name}].{k}: passwords are not written in the model (use 'secret-ref')")
+        rl = acc.get("remote-login")
+        if rl is not None:
+            rl = _dict(rl)
+            for x in _list(rl.get("protocol")):
+                self.chk_enum(x, {"ssh", "telnet"}, f"{p}.remote-login.protocol")
+            if "idle-timeout-minutes" in rl:
+                self.chk_uint(rl["idle-timeout-minutes"], 0, 35791, f"{p}.remote-login.idle-timeout-minutes")
+
     def _validate_services(self, svc: dict) -> None:
         self._validate_ntp(_dict(svc.get("ntp")), "services.ntp")
+        self._validate_dns(_dict(svc.get("dns")), "services.dns")
         self._validate_syslog(_dict(svc.get("syslog")), "services.syslog")
         seen: set[str] = set()
         for i, ds in enumerate(_list(svc.get("device-services"))):
@@ -904,6 +950,8 @@ class Validator:
                 self._validate_ntp(_dict(ds.get("ntp")), f"{p}.ntp")
             if "syslog" in ds:
                 self._validate_syslog(_dict(ds.get("syslog")), f"{p}.syslog")
+            if "dns" in ds:
+                self._validate_dns(_dict(ds.get("dns")), f"{p}.dns")
 
     # ── sites (iida-network-model-sites) ────────────────────────────────────
 
@@ -1047,6 +1095,33 @@ class Validator:
                 self.chk_pattern(str(u), RE_NAME, f"{p}.underlay[{j}]")
                 if nets and str(u) not in nets:
                     self.warn(f"{p}.underlay[{j}]: no circuit connects to network {u!r}")
+            if "sd-wan" in o:
+                sd = _dict(o["sd-wan"])
+                if o.get("type") != "sd-wan":
+                    self.err(f"{p}.sd-wan: only when type = 'sd-wan'")
+                port = _dict(sd.get("validator")).get("port")
+                if port is not None and not (isinstance(port, int) and 1 <= port <= 65535):
+                    self.err(f"{p}.sd-wan.validator.port: must be 1..65535")
+                tseen: set[str] = set()
+                for j, t in enumerate(_list(sd.get("transport"))):
+                    t = _dict(t)
+                    tp = f"{p}.sd-wan.transport[{t.get('network', j)}]"
+                    net = t.get("network")
+                    if not net:
+                        self.err(f"{tp}: missing required key 'network'")
+                        continue
+                    if str(net) in tseen:
+                        self.err(f"{tp}: duplicate network {net!r}")
+                    tseen.add(str(net))
+                    self.chk_pattern(str(net), RE_NAME, f"{tp}.network")
+                    if nets and str(net) not in nets:
+                        self.warn(f"{tp}: no circuit connects to network {net!r}")
+                    if "color" not in t:
+                        self.err(f"{tp}: missing mandatory leaf 'color'")
+                    else:
+                        self.chk_pattern(str(t["color"]), RE_SDWAN_WORD, f"{tp}.color")
+                    for sv in _list(t.get("allow-service")):
+                        self.chk_pattern(str(sv), RE_SDWAN_WORD, f"{tp}.allow-service")
             ms = _list(o.get("member"))
             if not ms:
                 self.err(f"{p}.member: at least one member is required")
@@ -1068,6 +1143,24 @@ class Validator:
                 role = str(m.get("role") or "spoke")
                 self.chk_enum(role, OVERLAY_ROLE, f"{mp}.role")
                 roles.append(role)
+                if "sd-wan-site-id" in m and not (isinstance(m["sd-wan-site-id"], int) and m["sd-wan-site-id"] >= 1):
+                    self.err(f"{mp}.sd-wan-site-id: must be an integer >= 1")
+                eseen: set[str] = set()
+                for k, e in enumerate(_list(m.get("edge"))):
+                    e = _dict(e)
+                    ep = f"{mp}.edge[{e.get('device-id', k)}]"
+                    did = e.get("device-id")
+                    if not did:
+                        self.err(f"{ep}: missing required key 'device-id'")
+                        continue
+                    if did in eseen:
+                        self.err(f"{ep}: duplicate device-id {did!r}")
+                    eseen.add(did)
+                    self.chk_device_ref(did, f"{ep}.device-id")
+                    if "system-ip" in e:
+                        self.chk_pattern(str(e["system-ip"]), RE_SYSTEM_IP, f"{ep}.system-ip")
+                    for a_ in _list(e.get("advertise")):
+                        self.chk_enum(a_, SDWAN_ADVERTISE, f"{ep}.advertise")
             if topo == "hub-and-spoke" and ms and "hub" not in roles:
                 self.warn(f"{p}: hub-and-spoke overlay without a hub member")
             if topo == "point-to-point" and len(ms) != 2:
