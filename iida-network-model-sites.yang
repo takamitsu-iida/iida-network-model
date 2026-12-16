@@ -338,6 +338,14 @@ submodule iida-network-model-sites {
               default "false";
               description "Build tunnels only to the same color.";
             }
+            leaf internet-exit {
+              type boolean;
+              default "false";
+              description
+                "The transport can carry traffic straight to the Internet
+                 (NAT to the transport interface address). Used by the edges
+                 that set 'direct-internet-access'.";
+            }
             leaf-list allow-service {
               type string {
                 pattern '[a-z0-9-]+';
@@ -386,6 +394,14 @@ submodule iida-network-model-sites {
                 pattern '[0-9]{1,3}(\.[0-9]{1,3}){3}';
               }
               description "SD-WAN system IP of the device.";
+            }
+            leaf direct-internet-access {
+              type boolean;
+              default "false";
+              description
+                "The service VPNs of this edge reach the Internet directly
+                 through the transports marked 'internet-exit' (a default
+                 route through NAT), instead of through the overlay.";
             }
             leaf-list advertise {
               type enumeration {

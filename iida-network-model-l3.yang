@@ -130,6 +130,34 @@ submodule iida-network-model-l3 {
             "DHCP server addresses to which DHCP requests received on this
              interface are relayed (DHCP relay / IP helper address).";
         }
+        container dhcp-server {
+          presence "The device serves DHCP on this interface's IPv4 subnet.";
+          description
+            "DHCP server for the hosts on this interface: the pool is the
+             interface's first IPv4 subnet, the default gateway is the
+             interface address, and the VRF is the interface's VRF.";
+          list excluded-address {
+            key "low";
+            description "Addresses the server does not hand out.";
+            leaf low {
+              type inet:ipv4-address;
+              description "First address of the range.";
+            }
+            leaf high {
+              type inet:ipv4-address;
+              description "Last address of the range (omit for a single address).";
+            }
+          }
+          leaf-list dns-server {
+            type inet:ipv4-address;
+            ordered-by user;
+            description "DNS servers handed to the clients.";
+          }
+          leaf lease-days {
+            type uint16 { range "1..365"; }
+            description "Lease time in days.";
+          }
+        }
         container routing {
           description "Layer 3 routing settings for the interface (IPv4/IPv6).";
           leaf ospf-area {

@@ -467,6 +467,19 @@ class Validator:
                 self.chk_uint(rt_["isis-metric"], 1, 16777214, f"{p}.routing.isis-metric")
             if rt_.get("isis-enabled") is True and did and not _dict(self.rc_by_dev.get(did, {})).get("isis"):
                 self.err(f"{p}.routing.isis-enabled: device {did!r} has no routing-config/isis")
+            if "dhcp-server" in l3if:
+                dsv = _dict(l3if.get("dhcp-server"))
+                for j, ex in enumerate(_list(dsv.get("excluded-address"))):
+                    ex = _dict(ex)
+                    if "low" not in ex:
+                        self.err(f"{p}.dhcp-server.excluded-address[{j}]: missing required key 'low'")
+                    for k in ("low", "high"):
+                        if k in ex:
+                            self.chk_ip_address(ex[k], f"{p}.dhcp-server.excluded-address[{j}].{k}")
+                for j, a_ in enumerate(_list(dsv.get("dns-server"))):
+                    self.chk_ip_address(a_, f"{p}.dhcp-server.dns-server[{j}]")
+                if "lease-days" in dsv:
+                    self.chk_uint(dsv["lease-days"], 1, 365, f"{p}.dhcp-server.lease-days")
             relays = _list(l3if.get("dhcp-relay-address"))
             for j, ra in enumerate(relays):
                 self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")
@@ -704,6 +717,8 @@ class Validator:
         seen_dm: set[str] = set()
         if "access" in mgmt:
             self._validate_access(_dict(mgmt.get("access")), "management.access")
+        if "baseline" in mgmt:
+            self._validate_baseline(_dict(mgmt.get("baseline")), "management.baseline")
         for i, dm in enumerate(_list(mgmt.get("device-management"))):
             p   = f"management.device-management[{i}]"
             did = dm.get("device-id")
@@ -717,6 +732,8 @@ class Validator:
                 self.chk_device_ref(did, f"{p}.device-id")
             if "access" in dm:
                 self._validate_access(_dict(dm.get("access")), f"{p}.access")
+            if "baseline" in dm:
+                self._validate_baseline(_dict(dm.get("baseline")), f"{p}.baseline")
             if "management-ip-address" in dm:
                 self.chk_ip_address(dm["management-ip-address"], f"{p}.management-ip-address")
             if "management-prefix-length" in dm:
@@ -903,6 +920,31 @@ class Validator:
             if str(addr) in seen:
                 self.err(f"{p}.server[{addr}]: duplicate address {addr}")
             seen.add(str(addr))
+        for j, v in enumerate(_list(dns.get("vrf"))):
+            v = _dict(v)
+            if not v.get("name"):
+                self.err(f"{p}.vrf[{j}]: missing required key 'name'")
+                continue
+            for k, srv in enumerate(_list(v.get("server"))):
+                if not _dict(srv).get("address"):
+                    self.err(f"{p}.vrf[{v['name']}].server[{k}]: missing required key 'address'")
+                else:
+                    self.chk_ip_address(srv["address"], f"{p}.vrf[{v['name']}].server[{srv['address']}].address")
+
+    def _validate_baseline(self, b: dict, p: str) -> None:
+        for k in ("http-server", "lldp", "cdp"):
+            if k in b and not isinstance(b[k], bool):
+                self.err(f"{p}.{k}: must be true or false")
+        if "timezone" in b:
+            tz = _dict(b["timezone"])
+            if not tz.get("name"):
+                self.err(f"{p}.timezone: missing mandatory leaf 'name'")
+            if "offset-hours" in tz and not (isinstance(tz["offset-hours"], int) and -23 <= tz["offset-hours"] <= 23):
+                self.err(f"{p}.timezone.offset-hours: must be -23..23")
+            if "offset-minutes" in tz:
+                self.chk_uint(tz["offset-minutes"], 0, 59, f"{p}.timezone.offset-minutes")
+        if "log-buffer-size" in b:
+            self.chk_uint(b["log-buffer-size"], 0, 4294967295, f"{p}.log-buffer-size")
 
     def _validate_access(self, acc: dict, p: str) -> None:
         seen: set[str] = set()

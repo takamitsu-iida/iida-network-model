@@ -48,19 +48,19 @@ network-model:
           organization-name: cml-sdwan-lab-tool
           validator: {address: validator.sdwan.local, port: 12346}
           transport:
-            - {network: internet, color: biz-internet, restrict: true, allow-service: [dhcp, dns, icmp, https]}
+            - {network: internet, color: biz-internet, restrict: true, internet-exit: true, allow-service: [dhcp, dns, icmp, https]}
             - {network: mpls-a, color: mpls, restrict: true, allow-service: [dhcp, dns, icmp, https]}
         member:
           - site-id: SITE1
             role: peer
             sd-wan-site-id: 1
             edge:
-              - {device-id: Edge01, system-ip: 10.0.0.1, advertise: [connected, static]}
+              - {device-id: Edge01, system-ip: 10.0.0.1, advertise: [connected, static], direct-internet-access: true}
           - site-id: SITE2
             role: peer
             sd-wan-site-id: 2
             edge:
-              - {device-id: Edge02, system-ip: 10.0.0.2, advertise: [connected, static]}
+              - {device-id: Edge02, system-ip: 10.0.0.2, advertise: [connected, static], direct-internet-access: true}
 
   physical-layer:
     device:
@@ -92,6 +92,13 @@ network-model:
   # ログインと名前解決 (CLI テンプレートは機器のコンフィグの全体なので、書かないと機器から消える)。
   # パスワードは書かない: secret-ref は名前だけで、テンプレートの変数 {{admin_secret}} になる (付けるときに人が入れる)
   management:
+    # 機器の基本の設定。書かない行は機器の既定に戻る (HTTP サーバーは既定で有効) ので、既定に任せないものを書く
+    baseline:
+      http-server: false
+      lldp: true
+      cdp: true
+      timezone: {name: UTC, offset-hours: 0, offset-minutes: 0}
+      log-buffer-size: 512000
     access:
       user:
         - {name: admin, privilege: 15, secret-ref: admin_secret}
@@ -103,6 +110,8 @@ network-model:
   services:
     dns:
       server: [{address: "172.16.1.254"}, {address: "172.16.2.254"}]    # Validator を名前で指定しているので要る
+      vrf:
+        - {name: "1", server: [{address: "172.16.1.254"}, {address: "1.1.1.1"}]}
 
   layer3-layer:
     ip-subnet:
@@ -128,6 +137,10 @@ network-model:
         interface-id: GigabitEthernet3
         vrf: "1"
         addresses: [{ip-address: "192.168.1.1", prefix-length: 24, associated-subnet-id: lan-site1}]
+        dhcp-server:
+          excluded-address: [{low: "192.168.1.1"}]
+          dns-server: ["172.16.1.254", "1.1.1.1"]
+          lease-days: 1
       - device-id: Edge02
         interface-id: GigabitEthernet1
         addresses: [{ip-address: "172.16.1.2", prefix-length: 24, associated-subnet-id: inet}]
@@ -138,6 +151,10 @@ network-model:
         interface-id: GigabitEthernet3
         vrf: "1"
         addresses: [{ip-address: "192.168.2.1", prefix-length: 24, associated-subnet-id: lan-site2}]
+        dhcp-server:
+          excluded-address: [{low: "192.168.2.1"}]
+          dns-server: ["172.16.1.254", "1.1.1.1"]
+          lease-days: 1
     static-route:
       - {device-id: Edge01, destination-prefix: "0.0.0.0/0", next-hop: "172.16.1.254"}
       - {device-id: Edge01, destination-prefix: "0.0.0.0/0", next-hop: "172.16.2.254"}
