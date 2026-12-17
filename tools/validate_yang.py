@@ -932,7 +932,7 @@ class Validator:
                     self.chk_ip_address(srv["address"], f"{p}.vrf[{v['name']}].server[{srv['address']}].address")
 
     def _validate_baseline(self, b: dict, p: str) -> None:
-        for k in ("http-server", "lldp", "cdp"):
+        for k in ("http-server", "lldp", "cdp", "source-route", "proxy-arp", "icmp-redirects", "tcp-keepalives"):
             if k in b and not isinstance(b[k], bool):
                 self.err(f"{p}.{k}: must be true or false")
         if "timezone" in b:
@@ -945,6 +945,17 @@ class Validator:
                 self.chk_uint(tz["offset-minutes"], 0, 59, f"{p}.timezone.offset-minutes")
         if "log-buffer-size" in b:
             self.chk_uint(b["log-buffer-size"], 0, 4294967295, f"{p}.log-buffer-size")
+        if "persistent-log" in b:
+            pl = _dict(b["persistent-log"])
+            for k, low in (("size", 16384), ("file-size", 8192)):
+                if k not in pl:
+                    self.err(f"{p}.persistent-log: missing mandatory leaf {k!r}")
+                else:
+                    self.chk_uint(pl[k], low, 2147483647, f"{p}.persistent-log.{k}")
+        if "load-interval" in b:
+            self.chk_uint(b["load-interval"], 30, 600, f"{p}.load-interval")
+            if isinstance(b["load-interval"], int) and b["load-interval"] % 30:
+                self.err(f"{p}.load-interval: must be a multiple of 30")
 
     def _validate_access(self, acc: dict, p: str) -> None:
         seen: set[str] = set()
@@ -1144,6 +1155,11 @@ class Validator:
                 port = _dict(sd.get("validator")).get("port")
                 if port is not None and not (isinstance(port, int) and 1 <= port <= 65535):
                     self.err(f"{p}.sd-wan.validator.port: must be 1..65535")
+                for k, x in _dict(sd.get("nat-timeout")).items():
+                    if k not in ("tcp", "udp"):
+                        self.err(f"{p}.sd-wan.nat-timeout.{k}: unknown leaf (tcp / udp)")
+                    else:
+                        self.chk_uint(x, 1, 4294967295, f"{p}.sd-wan.nat-timeout.{k}")
                 tseen: set[str] = set()
                 for j, t in enumerate(_list(sd.get("transport"))):
                     t = _dict(t)

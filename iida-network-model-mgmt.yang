@@ -117,6 +117,47 @@ submodule iida-network-model-mgmt {
       type uint32;
       description "Size in bytes of the on-device log buffer.";
     }
+    container persistent-log {
+      presence "Log messages are also kept on the device's disk.";
+      description "Log messages kept on the device's disk (they survive a reload).";
+      leaf size {
+        type uint32 { range "16384..2147483647"; }
+        mandatory true;
+        description "Disk space in bytes for the log messages.";
+      }
+      leaf file-size {
+        type uint32 { range "8192..2147483647"; }
+        mandatory true;
+        description "Size in bytes of one log file.";
+      }
+    }
+    leaf source-route {
+      type boolean;
+      description "false: IP packets with a source-route option are discarded.";
+    }
+    leaf proxy-arp {
+      type boolean;
+      description "false: proxy ARP is disabled device-wide.";
+    }
+    leaf icmp-redirects {
+      type boolean;
+      description
+        "false: ICMP redirects are not sent on the routed interfaces that
+         have an IPv4 address (loopbacks excluded).";
+    }
+    leaf tcp-keepalives {
+      type boolean;
+      description
+        "true: keepalives on idle TCP connections to and from the device
+         (stale management sessions are cleared).";
+    }
+    leaf load-interval {
+      type uint16 { range "30..600"; }
+      units "seconds";
+      description
+        "Interval over which the load statistics of the routed interfaces
+         are computed. A multiple of 30.";
+    }
   }
 
   grouping management-group {

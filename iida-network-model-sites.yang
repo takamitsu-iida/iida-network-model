@@ -315,6 +315,22 @@ submodule iida-network-model-sites {
               description "Port (omit for the platform default).";
             }
           }
+          container nat-timeout {
+            description
+              "How long the NAT entries of the edges that set
+               'direct-internet-access' are kept without traffic. Omit for
+               the platform default.";
+            leaf tcp {
+              type uint32 { range "1..max"; }
+              units "seconds";
+              description "TCP entries.";
+            }
+            leaf udp {
+              type uint32 { range "1..max"; }
+              units "seconds";
+              description "UDP entries.";
+            }
+          }
           list transport {
             key "network";
             description "Per carrier network: the tunnel color and what it accepts.";

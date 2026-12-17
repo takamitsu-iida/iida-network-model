@@ -47,6 +47,7 @@ network-model:
         sd-wan:
           organization-name: cml-sdwan-lab-tool
           validator: {address: validator.sdwan.local, port: 12346}
+          nat-timeout: {tcp: 3600, udp: 60}      # 秒。既定は TCP 24 時間・UDP 5 分
           transport:
             - {network: internet, color: biz-internet, restrict: true, internet-exit: true, allow-service: [dhcp, dns, icmp, https]}
             - {network: mpls-a, color: mpls, restrict: true, allow-service: [dhcp, dns, icmp, https]}
@@ -99,6 +100,12 @@ network-model:
       cdp: true
       timezone: {name: UTC, offset-hours: 0, offset-minutes: 0}
       log-buffer-size: 512000
+      persistent-log: {size: 104857600, file-size: 10485760}
+      source-route: false          # 既定は有効
+      proxy-arp: false             # 既定は有効
+      icmp-redirects: false        # 既定は送る
+      tcp-keepalives: true         # 既定は無効
+      load-interval: 30            # 既定は 300 秒
     access:
       user:
         - {name: admin, privilege: 15, secret-ref: admin_secret}
@@ -121,7 +128,7 @@ network-model:
       - {subnet-id: lan-site2, prefix: "192.168.2.0/24", description: "拠点 2 の LAN"}
     vrf:
       - name: "1"
-        description: "サービス側の VPN 1"
+        description: "Service VPN 1"
         address-family: [ipv4-unicast, ipv6-unicast]
         device:
           - {device-id: Edge01}
