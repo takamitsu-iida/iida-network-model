@@ -1,0 +1,248 @@
+module iida-network-security {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-security";
+  prefix "nsec";
+
+  import iida-network-model {
+    prefix "nnm";
+  }
+  import ietf-inet-types {
+    prefix "inet";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "Firewall security policy extension for iida-network-model.
+     Zones (named groups of interfaces per device), address and service
+     objects shared across the network, and an ordered list of rules per
+     device. Kept apart from iida-network-acl: an ACL is bound to one
+     interface and has no objects; a firewall rule matches zone to zone
+     and refers to objects. A device builds only the objects its rules use.";
+
+  revision "2026-12-18" {
+    description "Initial version.";
+  }
+
+  typedef object-name {
+    type string {
+      length "1..63";
+      pattern '[a-zA-Z0-9_.-]+';
+    }
+    description "Name of a zone or an object. The keyword any is reserved
+                 (it means all addresses or all services in a rule).";
+  }
+
+  augment "/nnm:network-model" {
+    container security {
+      description "Firewall zones, objects and rules.";
+
+      // ── Zones ─────────────────────────────────────────────────────────────
+      list zone {
+        key "name";
+        uses nnm:design-note;
+        description "A security zone. Rules match traffic from a zone to a zone.";
+        leaf name {
+          type object-name;
+        }
+        leaf description {
+          type string;
+        }
+        list device {
+          key "device-id";
+          description "The interfaces of one device that belong to this zone.";
+          leaf device-id {
+            type leafref {
+              path "/nnm:network-model/nnm:physical-layer/nnm:device/nnm:device-id";
+            }
+          }
+          leaf-list interface {
+            type string;
+            min-elements 1;
+            description "Interface ids (physical-layer/device/interface).
+                         An interface belongs to at most one zone.";
+          }
+        }
+      }
+
+      // ── Address objects ───────────────────────────────────────────────────
+      list address {
+        key "name";
+        uses nnm:design-note;
+        description "An address object.";
+        leaf name {
+          type object-name;
+        }
+        leaf type {
+          type enumeration {
+            enum "subnet";   // prefix (a host is a /32 prefix)
+            enum "range";    // start-ip .. end-ip
+            enum "fqdn";
+          }
+          default "subnet";
+        }
+        leaf prefix {
+          when "../type = 'subnet'";
+          type inet:ipv4-prefix;
+          mandatory true;
+        }
+        leaf start-ip {
+          when "../type = 'range'";
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf end-ip {
+          when "../type = 'range'";
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf fqdn {
+          when "../type = 'fqdn'";
+          type inet:domain-name;
+          mandatory true;
+        }
+        leaf description {
+          type string;
+        }
+      }
+
+      list address-group {
+        key "name";
+        uses nnm:design-note;
+        leaf name {
+          type object-name;
+        }
+        leaf-list member {
+          type leafref {
+            path "../../address/name";
+          }
+          min-elements 1;
+        }
+        leaf description {
+          type string;
+        }
+      }
+
+      // ── Service objects ───────────────────────────────────────────────────
+      list service {
+        key "name";
+        uses nnm:design-note;
+        description "A service object (protocol and destination ports).";
+        leaf name {
+          type object-name;
+        }
+        leaf protocol {
+          type enumeration {
+            enum "tcp";
+            enum "udp";
+            enum "icmp";
+          }
+          mandatory true;
+        }
+        leaf-list destination-port {
+          when "../protocol = 'tcp' or ../protocol = 'udp'";
+          type string {
+            pattern '[0-9]{1,5}(-[0-9]{1,5})?';
+          }
+          min-elements 1;
+          description "A port (443) or a range (8080-8090).";
+        }
+        leaf description {
+          type string;
+        }
+      }
+
+      list service-group {
+        key "name";
+        uses nnm:design-note;
+        leaf name {
+          type object-name;
+        }
+        leaf-list member {
+          type leafref {
+            path "../../service/name";
+          }
+          min-elements 1;
+        }
+        leaf description {
+          type string;
+        }
+      }
+
+      // ── Rules ─────────────────────────────────────────────────────────────
+      list policy {
+        key "device-id";
+        uses nnm:design-note;
+        description "The ordered rules of one device.";
+        leaf device-id {
+          type leafref {
+            path "/nnm:network-model/nnm:physical-layer/nnm:device/nnm:device-id";
+          }
+        }
+        list rule {
+          key "sequence";
+          ordered-by user;
+          uses nnm:design-note;
+          description "Evaluated lowest sequence first; the first match wins.";
+          leaf sequence {
+            type uint32 { range "1..4294967294"; }
+          }
+          leaf name {
+            type object-name;
+            mandatory true;
+          }
+          leaf-list from-zone {
+            type leafref { path "../../../zone/name"; }
+            min-elements 1;
+          }
+          leaf-list to-zone {
+            type leafref { path "../../../zone/name"; }
+            min-elements 1;
+          }
+          leaf-list source {
+            type string;
+            min-elements 1;
+            description "Names of address objects or groups, or any.";
+          }
+          leaf-list destination {
+            type string;
+            min-elements 1;
+            description "Names of address objects or groups, or any.";
+          }
+          leaf-list service {
+            type string;
+            min-elements 1;
+            description "Names of service objects or groups, or any.";
+          }
+          leaf-list application {
+            type string;
+            description "Application names (application control). Optional;
+                         a device that cannot match applications reports
+                         the rule as unsupported.";
+          }
+          leaf action {
+            type enumeration {
+              enum "allow";
+              enum "deny";
+            }
+            mandatory true;
+          }
+          leaf log {
+            type boolean;
+            default false;
+            description "Log the traffic that matches this rule.";
+          }
+          leaf nat {
+            type boolean;
+            default false;
+            description "Translate the source address to the address of the
+                         outgoing interface (source NAT in the rule).";
+          }
+          leaf description {
+            type string;
+          }
+        }
+      }
+    }
+  }
+}

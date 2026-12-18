@@ -11,6 +11,7 @@ Checks:
   - mandatory leaves (bgp/local-asn, fhr/action …)
   - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
+  - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
   - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
@@ -83,6 +84,8 @@ DESIGN_NOTE_PARENTS = {
     "acl/acl-set", "qos/policy-set", "nat/nat-instance", "layer3-layer/routing-config/srv6/locator",
     "sites", "sites/region", "sites/site-type", "sites/site", "sites/circuit",
     "sites/overlay",
+    "security/zone", "security/address", "security/address-group", "security/service",
+    "security/service-group", "security/policy", "security/policy/rule",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -817,6 +820,159 @@ class Validator:
                         if proto not in ("tcp", "udp"):
                             self.warn(f"{ep}.match.{k}: port is meaningful only for protocol tcp / udp (got {proto!r})")
 
+    SEC_ADDR_TYPE = {"subnet", "range", "fqdn"}
+    SEC_PROTOCOL = {"tcp", "udp", "icmp"}
+    SEC_ACTION = {"allow", "deny"}
+    RE_SEC_NAME = re.compile(r"^[a-zA-Z0-9_.-]{1,63}$")
+    RE_SEC_PORT = re.compile(r"^([0-9]{1,5})(?:-([0-9]{1,5}))?$")
+    RE_FQDN = re.compile(r"^(?=.{1,253}$)([a-zA-Z0-9*]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}\.?$")
+
+    def _sec_names(self, items: list, p: str, kind: str) -> set[str]:
+        """名前の形・重なり・予約語 any。名前の集合を返す。"""
+        seen: set[str] = set()
+        for i, x in enumerate(items):
+            name = _dict(x).get("name")
+            ip = f"{p}.{kind}[{name if name is not None else i}]"
+            if not isinstance(name, str) or not self.RE_SEC_NAME.match(name):
+                self.err(f"{ip}: 'name' must match [a-zA-Z0-9_.-]{{1,63}}")
+                continue
+            if name.lower() == "any":
+                self.err(f"{ip}: 'any' is reserved (it means all in a rule)")
+            if name in seen:
+                self.err(f"{ip}: duplicate name {name!r}")
+            seen.add(name)
+        return seen
+
+    def _validate_security(self, sec: dict) -> None:
+        """iida-network-security: zone・address・address-group・service・service-group・policy/rule。"""
+        p = "security"
+        zones = self._sec_names(_list(sec.get("zone")), p, "zone")
+        addrs = self._sec_names(_list(sec.get("address")), p, "address")
+        agrps = self._sec_names(_list(sec.get("address-group")), p, "address-group")
+        svcs = self._sec_names(_list(sec.get("service")), p, "service")
+        sgrps = self._sec_names(_list(sec.get("service-group")), p, "service-group")
+        for both, what in ((addrs & agrps, "address and address-group"), (svcs & sgrps, "service and service-group")):
+            for n in sorted(both):
+                self.err(f"{p}: {n!r} is both an {what} (a rule could not tell which)")
+        in_zone: dict[tuple[str, str], str] = {}
+        for z in _list(sec.get("zone")):
+            zp = f"{p}.zone[{z.get('name')}]"
+            for d in _list(z.get("device")):
+                did = d.get("device-id")
+                dp = f"{zp}.device[{did}]"
+                if not self.chk_device_ref(did, f"{dp}.device-id"):
+                    continue
+                ifs = _list(d.get("interface"))
+                if not ifs:
+                    self.err(f"{dp}.interface: at least one interface is required (min-elements 1)")
+                for ifid in ifs:
+                    self.chk_iface_ref(did, ifid, f"{dp}.interface")
+                    k = (str(did), str(ifid))
+                    if k in in_zone and in_zone[k] != z.get("name"):
+                        self.err(f"{dp}.interface: {ifid} is already in zone {in_zone[k]!r} (an interface is in one zone)")
+                    in_zone[k] = str(z.get("name"))
+        for a in _list(sec.get("address")):
+            ap = f"{p}.address[{a.get('name')}]"
+            t = a.get("type", "subnet")
+            self.chk_enum(t, self.SEC_ADDR_TYPE, f"{ap}.type")
+            need = {"subnet": ("prefix",), "range": ("start-ip", "end-ip"), "fqdn": ("fqdn",)}.get(t, ())
+            for k in need:
+                if k not in a:
+                    self.err(f"{ap}: missing required key {k!r} (type {t})")
+            for k in ("prefix", "start-ip", "end-ip", "fqdn"):
+                if k in a and k not in need:
+                    self.err(f"{ap}.{k}: only for type {'subnet' if k == 'prefix' else 'range' if k != 'fqdn' else 'fqdn'} (when)")
+            if "prefix" in a:
+                self.chk_ip_prefix(a["prefix"], f"{ap}.prefix")
+                if ":" in str(a["prefix"]):
+                    self.err(f"{ap}.prefix: IPv4 only (inet:ipv4-prefix)")
+            for k in ("start-ip", "end-ip"):
+                if k in a:
+                    self.chk_ip_address(a[k], f"{ap}.{k}")
+            if "start-ip" in a and "end-ip" in a:
+                try:
+                    if ipaddress.ip_address(str(a["start-ip"])) > ipaddress.ip_address(str(a["end-ip"])):
+                        self.err(f"{ap}: start-ip is after end-ip")
+                except ValueError:
+                    pass
+            if "fqdn" in a and not self.RE_FQDN.match(str(a["fqdn"])):
+                self.err(f"{ap}.fqdn: not a domain name: {a['fqdn']!r}")
+        for kind, groups, members in (("address-group", sec.get("address-group"), addrs),
+                                      ("service-group", sec.get("service-group"), svcs)):
+            for g in _list(groups):
+                gp = f"{p}.{kind}[{g.get('name')}]"
+                ms = _list(g.get("member"))
+                if not ms:
+                    self.err(f"{gp}.member: at least one member is required (min-elements 1)")
+                for m in ms:
+                    if m not in members:
+                        self.err(f"{gp}.member: leafref to unknown {kind.split('-')[0]} {m!r}")
+        for s in _list(sec.get("service")):
+            sp = f"{p}.service[{s.get('name')}]"
+            if "protocol" not in s:
+                self.err(f"{sp}: missing required key 'protocol'")
+                continue
+            self.chk_enum(s["protocol"], self.SEC_PROTOCOL, f"{sp}.protocol")
+            ports = _list(s.get("destination-port"))
+            if s["protocol"] in ("tcp", "udp") and not ports:
+                self.err(f"{sp}.destination-port: required for tcp / udp (min-elements 1)")
+            if s["protocol"] == "icmp" and "destination-port" in s:
+                self.err(f"{sp}.destination-port: only for tcp / udp (when)")
+            for port in ports:
+                m = self.RE_SEC_PORT.match(str(port))
+                if not m or not all(0 < int(x) <= 65535 for x in m.groups() if x) or (m.group(2) and int(m.group(1)) > int(m.group(2))):
+                    self.err(f"{sp}.destination-port: {port!r} is not a port (1..65535) or a range (low-high)")
+        a_names, s_names = addrs | agrps, svcs | sgrps
+        seen_dev: set[str] = set()
+        for pol in _list(sec.get("policy")):
+            did = pol.get("device-id")
+            pp = f"{p}.policy[{did}]"
+            if not self.chk_device_ref(did, f"{pp}.device-id"):
+                continue
+            if did in seen_dev:
+                self.err(f"{pp}: duplicate device-id {did!r}")
+            seen_dev.add(did)
+            seqs: set = set()
+            for j, r in enumerate(_list(pol.get("rule"))):
+                rp = f"{pp}.rule[{r.get('sequence', j)}]"
+                if "sequence" not in r:
+                    self.err(f"{rp}: missing required key 'sequence'")
+                else:
+                    self.chk_uint(r["sequence"], 1, 4294967294, f"{rp}.sequence")
+                    if r["sequence"] in seqs:
+                        self.err(f"{rp}: duplicate sequence {r['sequence']}")
+                    seqs.add(r["sequence"])
+                for k in ("name", "action"):
+                    if k not in r:
+                        self.err(f"{rp}: missing required key {k!r}")
+                if "name" in r and not self.RE_SEC_NAME.match(str(r["name"])):
+                    self.err(f"{rp}.name: must match [a-zA-Z0-9_.-]{{1,63}}")
+                if "action" in r:
+                    self.chk_enum(r["action"], self.SEC_ACTION, f"{rp}.action")
+                for k in ("from-zone", "to-zone"):
+                    zs = _list(r.get(k))
+                    if not zs:
+                        self.err(f"{rp}.{k}: at least one zone is required (min-elements 1)")
+                    for z in zs:
+                        if z not in zones:
+                            self.err(f"{rp}.{k}: leafref to unknown zone {z!r}")
+                        elif not any(x.get("name") == z and any(d.get("device-id") == did for d in _list(x.get("device")))
+                                     for x in _list(sec.get("zone"))):
+                            self.err(f"{rp}.{k}: zone {z!r} has no interface on {did}")
+                for k, names, what in (("source", a_names, "address"), ("destination", a_names, "address"),
+                                       ("service", s_names, "service")):
+                    xs = _list(r.get(k))
+                    if not xs:
+                        self.err(f"{rp}.{k}: at least one {what} (or any) is required (min-elements 1)")
+                    for x in xs:
+                        if x != "any" and x not in names:
+                            self.err(f"{rp}.{k}: unknown {what} or {what}-group {x!r}")
+                    if "any" in xs and len(xs) > 1:
+                        self.warn(f"{rp}.{k}: 'any' together with other names (the others mean nothing)")
+                for k in ("log", "nat"):
+                    if k in r and not isinstance(r[k], bool):
+                        self.err(f"{rp}.{k}: expected a boolean")
+
     QOS_PROTOCOL = {"ip", "tcp", "udp", "icmp"}
     QOS_PRIORITY = {"strict", "normal"}
 
@@ -1372,6 +1528,9 @@ class Validator:
 
         if "sites" in nm:
             self._validate_sites(_dict(nm["sites"]))
+
+        if "security" in nm:
+            self._validate_security(_dict(nm["security"]))
 
         return len(self.errors) == 0
 

@@ -680,6 +680,7 @@ yang/
     iida-network-qos.yang                # QoS: 帯域制御・ポリシーマップ（任意）
     iida-network-nat.yang                # NAT: アドレス変換・PAT（任意）
     iida-network-srv6.yang               # SRv6: ロケーター・encapsulation・IS-IS / BGP のロケーター（任意）
+    iida-network-security.yang           # ファイアウォール: ゾーン・オブジェクト・順番のある規則（任意）
 ```
 
 ---
@@ -702,6 +703,7 @@ yang/
 | `iida-network-acl.yang` | `.../layer3-interface-config` | ACL 名・ACE（permit/deny、src/dst prefix、プロトコル）、ingress/egress 適用 |
 | `iida-network-qos.yang` | `.../layer3-interface-config`, `.../device` | ポリシーマップ、クラスマップ、シェーピング/ポリシング、マーキング |
 | `iida-network-nat.yang` | `.../device`, `.../layer3-interface-config` | NAT プール、スタティック NAT、ダイナミック NAT、PAT、inside/outside 指定 |
+| `iida-network-security.yang` | `/network-model` (security) | ゾーン (機器ごとのインタフェース)、アドレス (subnet / range / fqdn) とグループ、サービス (tcp / udp のポート・icmp) とグループ、機器ごとの規則 (sequence の順。from / to ゾーン・送信元・宛先・サービス・allow / deny・ログ・送信元 NAT・任意のアプリケーション)。オブジェクトは網全体で共有し、機器は規則が使うものだけを作る。ACL (インタフェースに付く・オブジェクトを持たない) とは分ける |
 | `iida-network-srv6.yang` | `.../layer3-layer/routing-config` | SRv6 のロケーター (uSID f3216)、encapsulation の送信元アドレス、IS-IS が広告するロケーター・BGP が L3VPN の SID を割り当てるロケーター |
 
 ---
@@ -745,14 +747,16 @@ python3 -m pyang --strict -p yang yang/iida-network-model.yang \
     yang/iida-network-acl.yang \
     yang/iida-network-qos.yang \
     yang/iida-network-nat.yang \
-    yang/iida-network-srv6.yang
+    yang/iida-network-srv6.yang \
+    yang/iida-network-security.yang
 
 # ツリー表示（全モジュール展開）
 python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
     yang/iida-network-acl.yang \
     yang/iida-network-qos.yang \
     yang/iida-network-nat.yang \
-    yang/iida-network-srv6.yang
+    yang/iida-network-srv6.yang \
+    yang/iida-network-security.yang
 ```
 
 ---

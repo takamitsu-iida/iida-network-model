@@ -1,0 +1,97 @@
+# FortiGate 1 台の検証環境の例 — ゾーン 3 つ・オブジェクト・順番のある規則 (iida-network-security)
+#
+# configbrain2 の入力の例 (台帳 fgt-fortios74: FortiGate-VM / FortiOS 7.4.14)。CML のラボ「configbrain fortigate」の
+# fgt01 と同じ口。期限の無い試用ライセンスはインタフェース・ポリシー・経路がそれぞれ 3 つまでなので、規則は 3 つ、静的経路は 1 つ。
+#
+#   port1  WAN  CML の NAT (外部コネクタ) につなぎ、DHCP でアドレスを受ける (ライセンスの確認に要る)。
+#               アドレスを設計書に書かないので、インタフェースの行は作らない (ゾーンには入れる)
+#   port2  LAN  10.99.2.1/24
+#   port3  DMZ  10.99.3.1/24 (公開するサーバ 10.99.3.10)
+#
+#   規則: LAN → WAN は Web だけ (送信元 NAT・ログ)、LAN → DMZ のサーバへ Web と SSH、DMZ → WAN は名前解決だけ
+
+network-model:
+  physical-layer:
+    device:
+      - device-id: fgt01
+        device-name: fgt01
+        device-type: firewall
+        vendor: Fortinet
+        model: FortiGate-VM
+        os-version: "7.4.14"
+        role: border
+        interface:
+          - {interface-id: port1, description: WAN, port-type: ethernet}
+          - {interface-id: port2, description: LAN, port-type: ethernet}
+          - {interface-id: port3, description: DMZ, port-type: ethernet}
+
+  layer2-layer:
+    layer2-interface-config:
+      - {device-id: fgt01, interface-id: port2, l2-mode: layer3}
+      - {device-id: fgt01, interface-id: port3, l2-mode: layer3}
+
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: fgt01
+        interface-id: port2
+        addresses: [{ip-address: 10.99.2.1, prefix-length: 24}]
+      - device-id: fgt01
+        interface-id: port3
+        addresses: [{ip-address: 10.99.3.1, prefix-length: 24}]
+    static-route:
+      - {device-id: fgt01, destination-prefix: 10.99.100.0/24, next-hop: 10.99.2.254}
+
+  security:
+    zone:
+      - name: WAN
+        device: [{device-id: fgt01, interface: [port1]}]
+      - name: LAN
+        device: [{device-id: fgt01, interface: [port2]}]
+      - name: DMZ
+        device: [{device-id: fgt01, interface: [port3]}]
+    address:
+      - {name: LAN-NET, prefix: 10.99.2.0/24, description: 社内の端末}
+      - {name: LAN-SITE2, prefix: 10.99.100.0/24, description: 静的経路の先の拠点}
+      - {name: DMZ-WEB01, prefix: 10.99.3.10/32, description: 公開する Web サーバ}
+      - {name: PUBLIC-DNS, type: range, start-ip: 8.8.8.8, end-ip: 8.8.8.8, description: 使っていない (規則に無いので作らない)}
+    address-group:
+      - {name: LAN-ALL, member: [LAN-NET, LAN-SITE2]}
+    service:
+      - {name: WEB-HTTPS, protocol: tcp, destination-port: ["443"]}
+      - {name: WEB-HTTP, protocol: tcp, destination-port: ["80"]}
+      - {name: ADMIN-SSH, protocol: tcp, destination-port: ["22"]}
+      - {name: NAME-DNS, protocol: udp, destination-port: ["53"]}
+    service-group:
+      - {name: WEB, member: [WEB-HTTP, WEB-HTTPS]}
+    policy:
+      - device-id: fgt01
+        rule:
+          - sequence: 10
+            name: LAN-TO-WAN-WEB
+            from-zone: [LAN]
+            to-zone: [WAN]
+            source: [LAN-ALL]
+            destination: [any]
+            service: [WEB]
+            action: allow
+            log: true
+            nat: true
+            description: 社内からインターネットへは Web だけ
+          - sequence: 20
+            name: LAN-TO-DMZ
+            from-zone: [LAN]
+            to-zone: [DMZ]
+            source: [LAN-NET]
+            destination: [DMZ-WEB01]
+            service: [WEB, ADMIN-SSH]
+            action: allow
+            log: true
+          - sequence: 30
+            name: DMZ-TO-WAN-DNS
+            from-zone: [DMZ]
+            to-zone: [WAN]
+            source: [DMZ-WEB01]
+            destination: [any]
+            service: [NAME-DNS]
+            action: allow
+            nat: true

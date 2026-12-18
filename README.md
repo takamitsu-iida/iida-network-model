@@ -24,6 +24,7 @@ iida-network-model/
 ├── iida-network-nat.yang
 ├── iida-network-qos.yang
 ├── iida-network-srv6.yang          # SRv6 (ロケーター・IS-IS / BGP のロケーター)
+├── iida-network-security.yang      # ファイアウォール (ゾーン・アドレス / サービスのオブジェクト・機器ごとの順番のある規則)
 ├── examples/                        # サンプル YAML トポロジーファイル
 ├── tools/
 │   ├── validate_yang.py             # YAML トポロジーバリデーター
