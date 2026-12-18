@@ -287,6 +287,7 @@ module: iida-network-model
      |  |  +--rw destination-prefix         inet:ip-prefix
      |  |  +--rw next-hop                   inet:ip-address
      |  |  +--rw administrative-distance?   uint8
+     |  |  +--rw sequence?                  uint32
      |  +--rw first-hop-redundancy* [device-id interface-id group-id]
      |  |  +--rw design-note!
      |  |  |  +--rw intent        string

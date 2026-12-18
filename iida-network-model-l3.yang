@@ -308,6 +308,17 @@ submodule iida-network-model-l3 {
           default "1";
           description "Administrative distance of the route.";
         }
+        leaf sequence {
+          type uint32;
+          description
+            "Entry number of the route on devices that keep static routes
+             as numbered entries (FortiOS: config router static / edit
+             <seq-num>). Optional. When omitted, the configuration
+             generator derives a number from the route itself
+             (destination and next hop), so adding or removing other
+             routes never renumbers this one. Must be unique per device.
+             Ignored on platforms that do not number static routes.";
+        }
       }
 
       list first-hop-redundancy {

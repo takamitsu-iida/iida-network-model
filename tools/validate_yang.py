@@ -596,6 +596,7 @@ class Validator:
 
         # static-route
         seen_rt: set[tuple] = set()
+        seen_seq: set[tuple] = set()
         for i, rt in enumerate(_list(l3.get("static-route"))):
             p = f"layer3-layer.static-route[{i}]"
             dst = rt.get("destination-prefix")
@@ -611,6 +612,14 @@ class Validator:
                 self.chk_ip_address(nh, f"{p}.next-hop")
             if "device-id" in rt:
                 self.chk_device_ref(rt["device-id"], f"{p}.device-id")
+            if "sequence" in rt:
+                sq = rt["sequence"]
+                if not isinstance(sq, int) or isinstance(sq, bool) or not 0 <= sq <= 4294967295:
+                    self.err(f"{p}.sequence: {sq!r} is not a uint32")
+                elif (rt.get("device-id"), sq) in seen_seq:
+                    self.err(f"{p}.sequence: {sq} is used twice on {rt.get('device-id')}")
+                else:
+                    seen_seq.add((rt.get("device-id"), sq))
 
         # first-hop-redundancy
         seen_fhr: set[tuple] = set()
