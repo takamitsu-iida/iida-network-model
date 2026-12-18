@@ -6,6 +6,12 @@ module iida-network-evpn {
   import iida-network-model {
     prefix "nnm";
   }
+  import ietf-inet-types {
+    prefix "inet";
+  }
+  import ietf-yang-types {
+    prefix "yang";
+  }
 
   organization "IIDA Inc.";
   contact "takamitsu iida";
@@ -22,8 +28,22 @@ module iida-network-evpn {
      Kept simple on purpose: the VTEP sources its tunnels from the device
      loopback (physical-layer/device/loopback, Loopback0), BUM traffic is
      carried by ingress replication, and every L2 VNI is present on every
-     VTEP.";
+     VTEP.
 
+     Routing between the VNIs (symmetric IRB with a distributed anycast
+     gateway): an L2 VNI may name a tenant VRF (layer3-layer/vrf) and a
+     gateway address; every VTEP then has the same gateway address and the
+     same MAC address (anycast-gateway-mac) on the VLAN interface, and the
+     VRF is carried between VTEPs by its Layer 3 VNI (l3vni). The VRF is
+     defined in layer3-layer/vrf (route targets, and a device entry with the
+     RD for every VTEP) and advertised with layer3-layer/routing-config/bgp/vrf
+     on every VTEP.";
+
+  revision "2026-12-19" {
+    description
+      "Symmetric IRB: l3vni (tenant VRF, L3 VNI and its core VLAN),
+       anycast-gateway-mac, and vrf / gateway on l2vni.";
+  }
   revision "2026-12-18" {
     description "Initial version: VTEPs, ingress replication, L2 VNIs.";
   }
@@ -43,6 +63,14 @@ module iida-network-evpn {
         }
         default "ingress";
         description "How broadcast, unknown unicast and multicast traffic is carried.";
+      }
+
+      leaf anycast-gateway-mac {
+        type yang:mac-address;
+        description
+          "MAC address of the distributed anycast gateway: the same on every
+           VTEP and every gateway VLAN interface (manual MAC configuration).
+           Required when any l2vni has a gateway.";
       }
 
       list vtep {
@@ -82,6 +110,52 @@ module iida-network-evpn {
             range "1..65535";
           }
           description "EVPN instance number (vlan-based). Not written = the VLAN ID.";
+        }
+        leaf vrf {
+          type leafref {
+            path "../../l3vni/vrf";
+          }
+          description
+            "Tenant VRF of the VLAN's gateway. Requires gateway and an l3vni
+             for the VRF.";
+        }
+        leaf gateway {
+          type inet:ip-prefix;
+          description
+            "Distributed anycast gateway: the address and prefix length of
+             the VLAN interface, the same on every VTEP (IPv4 only for now).
+             Not written = the VLAN is only bridged.";
+        }
+      }
+
+      list l3vni {
+        key "vrf";
+        uses nnm:design-note;
+        description
+          "Tenant VRFs routed across the fabric (symmetric IRB). Every VTEP
+           gets every L3 VNI.";
+        leaf vrf {
+          type leafref {
+            path "../../../nnm:layer3-layer/nnm:vrf/nnm:name";
+          }
+          description "Tenant VRF (route targets and per-device RD in layer3-layer/vrf).";
+        }
+        leaf vni {
+          type uint32 {
+            range "1..16777215";
+          }
+          mandatory true;
+          description "Layer 3 VNI of the VRF, unique in the fabric (not used by an l2vni).";
+        }
+        leaf vlan-id {
+          type leafref {
+            path "../../../nnm:layer2-layer/nnm:vlan/nnm:vlan-id";
+          }
+          mandatory true;
+          description
+            "Core-facing VLAN of the L3 VNI. Its VLAN interface is in the VRF
+             and borrows the loopback address (ip unnumbered). Do not assign it
+             to ports or trunks, and do not use it for an l2vni.";
         }
       }
     }

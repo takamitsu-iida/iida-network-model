@@ -903,7 +903,7 @@ class Validator:
         return seen
 
     def _validate_evpn(self, ev: dict) -> None:
-        """iida-network-evpn: replication・vtep (device-id)・l2vni (vlan-id・vni・evi)。"""
+        """iida-network-evpn: replication・vtep (device-id)・l2vni (vlan-id・vni・evi・vrf・gateway)・l3vni・anycast-gateway-mac。"""
         p = "evpn-vxlan"
         if "replication" in ev:
             self.chk_enum(ev["replication"], {"ingress"}, f"{p}.replication")
@@ -944,6 +944,58 @@ class Validator:
             if evi in seen_evi:
                 self.err(f"{q}.evi: {evi} is also used by vlan {seen_evi[evi]}")
             seen_evi.setdefault(evi, vid)
+        # 対称 IRB (2026-12-19): l3vni (VRF・L3 VNI・コアの VLAN)、l2vni の vrf・gateway、anycast-gateway-mac
+        l3: dict = {}
+        for i, x in enumerate(_list(ev.get("l3vni"))):
+            vrf = x.get("vrf")
+            q = f"{p}.l3vni[{vrf if vrf else i}]"
+            if not vrf:
+                self.err(f"{q}: missing key 'vrf'")
+                continue
+            if vrf in l3:
+                self.err(f"{q}: duplicate vrf")
+            l3[vrf] = x
+            if str(vrf) not in self.vrf_names:
+                self.err(f"{q}.vrf: VRF {vrf!r} is not defined in layer3-layer.vrf")
+            if x.get("vni") is None:
+                self.err(f"{q}: 'vni' is mandatory")
+            else:
+                self.chk_uint(x["vni"], 1, 16777215, f"{q}.vni")
+                if x["vni"] in seen_vni:
+                    self.err(f"{q}.vni: {x['vni']} is also used by l2vni vlan {seen_vni[x['vni']]}")
+                seen_vni.setdefault(x["vni"], f"l3vni {vrf}")
+            cv = x.get("vlan-id")
+            if cv is None:
+                self.err(f"{q}: 'vlan-id' is mandatory")
+            else:
+                self.chk_vlan_ref(cv, f"{q}.vlan-id")
+                if cv in seen_vlan:
+                    self.err(f"{q}.vlan-id: VLAN {cv} is also an l2vni (the core VLAN of an L3 VNI carries no hosts)")
+                seen_vlan.add(cv)
+        gw = False
+        for x in _list(ev.get("l2vni")):
+            vid = x.get("vlan-id")
+            q = f"{p}.l2vni[{vid}]"
+            if "gateway" in x:
+                gw = True
+                self.chk_ip_prefix(x["gateway"], f"{q}.gateway")
+                if ":" in str(x["gateway"]):
+                    self.err(f"{q}.gateway: only IPv4 is supported for now")
+                if not x.get("vrf"):
+                    self.err(f"{q}: 'gateway' requires 'vrf' (the gateway is in a tenant VRF)")
+            if x.get("vrf") is not None:
+                if x["vrf"] not in l3:
+                    self.err(f"{q}.vrf: {x['vrf']!r} has no l3vni")
+                if "gateway" not in x:
+                    self.err(f"{q}: 'vrf' requires 'gateway'")
+        mac = ev.get("anycast-gateway-mac")
+        if mac is not None:
+            if not re.match(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$", str(mac)):
+                self.err(f"{p}.anycast-gateway-mac: {mac!r} is not a MAC address (xx:xx:xx:xx:xx:xx)")
+            elif int(str(mac)[:2], 16) & 1:
+                self.err(f"{p}.anycast-gateway-mac: {mac} is a multicast address")
+        elif gw:
+            self.err(f"{p}: 'anycast-gateway-mac' is required when an l2vni has a gateway")
 
     def _validate_security(self, sec: dict) -> None:
         """iida-network-security: zone・address・address-group・service・service-group・policy/rule。"""

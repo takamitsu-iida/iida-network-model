@@ -1,0 +1,376 @@
+# IP CLOS の EVPN VXLAN に VNI の間のルーティングを足した例 (段階 2) — スパイン 2 台・リーフ 2 台 (Catalyst 9300 / IOS XE 26.1)
+#
+# 設計メモ docs/evpn/design.md、設計ガイド docs/guides/clos.md。段階 1 の例 sample_evpn_fabric.yaml に次を足したもの:
+#   テナントの VRF TENANT-A (layer3-layer/vrf。RT 65000:50001、RD はリーフごと)。リーフの BGP で VRF を広告 (bgp/vrf)
+#   対称 IRB: VRF を L3 VNI 50001 で運ぶ。コアの VLAN 901 (端末をつながない。SVI は Loopback0 のアドレスを借りる)
+#   分散エニーキャストゲートウェイ: VLAN 10・20 のゲートウェイ 192.168.10.1・192.168.20.1 と MAC はどのリーフでも同じ
+#   host03 (VLAN 20、leaf02) を足した。host01 → host03 は leaf01 でルーティングされ、L3 VNI で leaf02 へ運ばれる
+#
+network-model:
+  design-note:
+    intent: IP CLOS (スパイン 2 台・リーフ 2 台) のシンプルな EVPN VXLAN に、VNI の間のルーティングを足した形 (対称 IRB + 分散エニーキャストゲートウェイ)。VLAN 10・20 をテナントの VRF TENANT-A に入れ、ゲートウェイはどのリーフでも同じアドレス・同じ MAC。VRF はリーフの間を L3 VNI 50001 (コアの VLAN
+      901) で運ぶ。
+  physical-layer:
+    device:
+    - device-id: spine01
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: spine
+      loopback: 10.255.0.1/32
+      interface:
+      - interface-id: GigabitEthernet1/0/1
+        description: to leaf01 Gi1/0/1
+        port-type: ethernet-copper
+        ip-address: 10.1.11.0/31
+      - interface-id: GigabitEthernet1/0/2
+        description: to leaf02 Gi1/0/1
+        port-type: ethernet-copper
+        ip-address: 10.1.12.0/31
+      - interface-id: Loopback0
+        description: router-id / BGP
+        port-type: other
+    - device-id: spine02
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: spine
+      loopback: 10.255.0.2/32
+      interface:
+      - interface-id: GigabitEthernet1/0/1
+        description: to leaf01 Gi1/0/2
+        port-type: ethernet-copper
+        ip-address: 10.1.21.0/31
+      - interface-id: GigabitEthernet1/0/2
+        description: to leaf02 Gi1/0/2
+        port-type: ethernet-copper
+        ip-address: 10.1.22.0/31
+      - interface-id: Loopback0
+        description: router-id / BGP
+        port-type: other
+    - device-id: leaf01
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: leaf
+      loopback: 10.255.1.1/32
+      interface:
+      - interface-id: GigabitEthernet1/0/1
+        description: to spine01 Gi1/0/1
+        port-type: ethernet-copper
+        ip-address: 10.1.11.1/31
+      - interface-id: GigabitEthernet1/0/2
+        description: to spine02 Gi1/0/1
+        port-type: ethernet-copper
+        ip-address: 10.1.21.1/31
+      - interface-id: GigabitEthernet1/0/3
+        description: to host01
+        port-type: ethernet-copper
+      - interface-id: Loopback0
+        description: router-id / BGP / VTEP
+        port-type: other
+    - device-id: leaf02
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: leaf
+      loopback: 10.255.1.2/32
+      interface:
+      - interface-id: GigabitEthernet1/0/1
+        description: to spine01 Gi1/0/2
+        port-type: ethernet-copper
+        ip-address: 10.1.12.1/31
+      - interface-id: GigabitEthernet1/0/2
+        description: to spine02 Gi1/0/2
+        port-type: ethernet-copper
+        ip-address: 10.1.22.1/31
+      - interface-id: GigabitEthernet1/0/3
+        description: to host02
+        port-type: ethernet-copper
+      - interface-id: GigabitEthernet1/0/4
+        description: to host03
+        port-type: ethernet-copper
+      - interface-id: Loopback0
+        description: router-id / BGP / VTEP
+        port-type: other
+    - device-id: host01
+      device-type: host
+      interface:
+      - interface-id: eth0
+        description: to leaf01 Gi1/0/3
+        port-type: ethernet
+    - device-id: host02
+      device-type: host
+      interface:
+      - interface-id: eth0
+        description: to leaf02 Gi1/0/3
+        port-type: ethernet
+    - device-id: host03
+      device-type: host
+      interface:
+      - interface-id: eth0
+        description: to leaf02 Gi1/0/4
+        port-type: ethernet
+    physical-connection:
+    - connection-id: c1
+      endpoint:
+      - device-id: spine01
+        interface-id: GigabitEthernet1/0/1
+      - device-id: leaf01
+        interface-id: GigabitEthernet1/0/1
+    - connection-id: c2
+      endpoint:
+      - device-id: spine01
+        interface-id: GigabitEthernet1/0/2
+      - device-id: leaf02
+        interface-id: GigabitEthernet1/0/1
+    - connection-id: c3
+      endpoint:
+      - device-id: spine02
+        interface-id: GigabitEthernet1/0/1
+      - device-id: leaf01
+        interface-id: GigabitEthernet1/0/2
+    - connection-id: c4
+      endpoint:
+      - device-id: spine02
+        interface-id: GigabitEthernet1/0/2
+      - device-id: leaf02
+        interface-id: GigabitEthernet1/0/2
+    - connection-id: c5
+      endpoint:
+      - device-id: leaf01
+        interface-id: GigabitEthernet1/0/3
+      - device-id: host01
+        interface-id: eth0
+    - connection-id: c6
+      endpoint:
+      - device-id: leaf02
+        interface-id: GigabitEthernet1/0/3
+      - device-id: host02
+        interface-id: eth0
+    - connection-id: c7
+      endpoint:
+      - device-id: leaf02
+        interface-id: GigabitEthernet1/0/4
+      - device-id: host03
+        interface-id: eth0
+  layer2-layer:
+    vlan:
+    - vlan-id: 10
+      name: SERVER-A
+    - vlan-id: 20
+      name: SERVER-B
+    - vlan-id: 901
+      name: L3VNI-TENANT-A
+    layer2-interface-config:
+    - device-id: leaf01
+      interface-id: GigabitEthernet1/0/3
+      l2-mode: access
+      access-vlan: 10
+    - device-id: leaf02
+      interface-id: GigabitEthernet1/0/3
+      l2-mode: access
+      access-vlan: 10
+    - device-id: leaf02
+      interface-id: GigabitEthernet1/0/4
+      l2-mode: access
+      access-vlan: 20
+  layer3-layer:
+    vrf:
+    - name: TENANT-A
+      description: tenant A (EVPN symmetric IRB)
+      address-family:
+      - ipv4-unicast
+      route-target-import:
+      - 65000:50001
+      route-target-export:
+      - 65000:50001
+      device:
+      - device-id: leaf01
+        rd: 10.255.1.1:1
+      - device-id: leaf02
+        rd: 10.255.1.2:1
+    layer3-interface-config:
+    - device-id: spine01
+      interface-id: GigabitEthernet1/0/1
+      routing:
+        ospf-area: '0'
+    - device-id: spine01
+      interface-id: GigabitEthernet1/0/2
+      routing:
+        ospf-area: '0'
+    - device-id: spine01
+      interface-id: Loopback0
+      routing:
+        ospf-area: '0'
+    - device-id: spine02
+      interface-id: GigabitEthernet1/0/1
+      routing:
+        ospf-area: '0'
+    - device-id: spine02
+      interface-id: GigabitEthernet1/0/2
+      routing:
+        ospf-area: '0'
+    - device-id: spine02
+      interface-id: Loopback0
+      routing:
+        ospf-area: '0'
+    - device-id: leaf01
+      interface-id: GigabitEthernet1/0/1
+      routing:
+        ospf-area: '0'
+    - device-id: leaf01
+      interface-id: GigabitEthernet1/0/2
+      routing:
+        ospf-area: '0'
+    - device-id: leaf01
+      interface-id: Loopback0
+      routing:
+        ospf-area: '0'
+    - device-id: leaf02
+      interface-id: GigabitEthernet1/0/1
+      routing:
+        ospf-area: '0'
+    - device-id: leaf02
+      interface-id: GigabitEthernet1/0/2
+      routing:
+        ospf-area: '0'
+    - device-id: leaf02
+      interface-id: Loopback0
+      routing:
+        ospf-area: '0'
+    routing-config:
+    - device-id: spine01
+      router-id: 10.255.0.1
+      ospf:
+        process-id: '1'
+        area:
+        - area-id: '0'
+      bgp:
+        local-asn: 65000
+        neighbor:
+        - neighbor-address: 10.255.1.1
+          peer-asn: 65000
+          description: leaf01
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+          route-reflector-client: true
+        - neighbor-address: 10.255.1.2
+          peer-asn: 65000
+          description: leaf02
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+          route-reflector-client: true
+    - device-id: spine02
+      router-id: 10.255.0.2
+      ospf:
+        process-id: '1'
+        area:
+        - area-id: '0'
+      bgp:
+        local-asn: 65000
+        neighbor:
+        - neighbor-address: 10.255.1.1
+          peer-asn: 65000
+          description: leaf01
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+          route-reflector-client: true
+        - neighbor-address: 10.255.1.2
+          peer-asn: 65000
+          description: leaf02
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+          route-reflector-client: true
+    - device-id: leaf01
+      router-id: 10.255.1.1
+      ospf:
+        process-id: '1'
+        area:
+        - area-id: '0'
+      bgp:
+        local-asn: 65000
+        neighbor:
+        - neighbor-address: 10.255.0.1
+          peer-asn: 65000
+          description: spine01
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+        - neighbor-address: 10.255.0.2
+          peer-asn: 65000
+          description: spine02
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+        vrf:
+        - vrf: TENANT-A
+          address-family:
+          - ipv4-unicast
+          redistribute-connected: true
+    - device-id: leaf02
+      router-id: 10.255.1.2
+      ospf:
+        process-id: '1'
+        area:
+        - area-id: '0'
+      bgp:
+        local-asn: 65000
+        neighbor:
+        - neighbor-address: 10.255.0.1
+          peer-asn: 65000
+          description: spine01
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+        - neighbor-address: 10.255.0.2
+          peer-asn: 65000
+          description: spine02
+          update-source: Loopback0
+          address-family:
+          - l2vpn-evpn
+        vrf:
+        - vrf: TENANT-A
+          address-family:
+          - ipv4-unicast
+          redistribute-connected: true
+    host-config:
+    - device-id: host01
+      primary-ip-address: 192.168.10.11
+      primary-prefix-length: 24
+      default-gateway: 192.168.10.1
+    - device-id: host02
+      primary-ip-address: 192.168.10.12
+      primary-prefix-length: 24
+      default-gateway: 192.168.10.1
+    - device-id: host03
+      primary-ip-address: 192.168.20.13
+      primary-prefix-length: 24
+      default-gateway: 192.168.20.1
+  evpn-vxlan:
+    replication: ingress
+    anycast-gateway-mac: 00:00:5e:00:53:01
+    vtep:
+    - device-id: leaf01
+    - device-id: leaf02
+    l2vni:
+    - vlan-id: 10
+      vni: 10010
+      vrf: TENANT-A
+      gateway: 192.168.10.1/24
+    - vlan-id: 20
+      vni: 10020
+      vrf: TENANT-A
+      gateway: 192.168.20.1/24
+    l3vni:
+    - vrf: TENANT-A
+      vni: 50001
+      vlan-id: 901
