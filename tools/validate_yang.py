@@ -12,6 +12,7 @@ Checks:
   - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
   - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
+  - evpn-vxlan (iida-network-evpn): VTEPs, BUM replication, L2 VNIs
   - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
@@ -89,6 +90,7 @@ DESIGN_NOTE_PARENTS = {
     "sites/overlay",
     "security/zone", "security/address", "security/address-group", "security/service",
     "security/service-group", "security/policy", "security/policy/rule",
+    "evpn-vxlan", "evpn-vxlan/vtep", "evpn-vxlan/l2vni",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -707,6 +709,8 @@ class Validator:
                         self.chk_enum(af, BGP_AF, f"{np_}.address-family[]")
                     if "update-source" in nb:
                         self.chk_pattern(str(nb["update-source"]), RE_IF_ID, f"{np_}.update-source")
+                    if "route-reflector-client" in nb and not isinstance(nb["route-reflector-client"], bool):
+                        self.err(f"{np_}.route-reflector-client: expected boolean")
                 seen_bv: set[str] = set()
                 for j, bv in enumerate(_list(bgp.get("vrf"))):
                     vname = bv.get("vrf")
@@ -888,6 +892,49 @@ class Validator:
                 self.err(f"{ip}: duplicate name {name!r}")
             seen.add(name)
         return seen
+
+    def _validate_evpn(self, ev: dict) -> None:
+        """iida-network-evpn: replication・vtep (device-id)・l2vni (vlan-id・vni・evi)。"""
+        p = "evpn-vxlan"
+        if "replication" in ev:
+            self.chk_enum(ev["replication"], {"ingress"}, f"{p}.replication")
+        seen: set = set()
+        for i, v in enumerate(_list(ev.get("vtep"))):
+            did = v.get("device-id")
+            q = f"{p}.vtep[{did if did else i}]"
+            if not did:
+                self.err(f"{q}: missing key 'device-id'")
+                continue
+            if did in seen:
+                self.err(f"{q}: duplicate device-id")
+            seen.add(did)
+            self.chk_device_ref(did, q)
+        seen_vlan: set = set()
+        seen_vni: dict = {}
+        seen_evi: dict = {}
+        for i, x in enumerate(_list(ev.get("l2vni"))):
+            vid = x.get("vlan-id")
+            q = f"{p}.l2vni[{vid if vid is not None else i}]"
+            if vid is None:
+                self.err(f"{q}: missing key 'vlan-id'")
+                continue
+            if vid in seen_vlan:
+                self.err(f"{q}: duplicate vlan-id")
+            seen_vlan.add(vid)
+            self.chk_vlan_ref(vid, f"{q}.vlan-id")
+            if x.get("vni") is None:
+                self.err(f"{q}: 'vni' is mandatory")
+            else:
+                self.chk_uint(x["vni"], 1, 16777215, f"{q}.vni")
+                if x["vni"] in seen_vni:
+                    self.err(f"{q}.vni: {x['vni']} is also used by vlan {seen_vni[x['vni']]}")
+                seen_vni.setdefault(x["vni"], vid)
+            evi = x.get("evi", vid)
+            if "evi" in x:
+                self.chk_uint(x["evi"], 1, 65535, f"{q}.evi")
+            if evi in seen_evi:
+                self.err(f"{q}.evi: {evi} is also used by vlan {seen_evi[evi]}")
+            seen_evi.setdefault(evi, vid)
 
     def _validate_security(self, sec: dict) -> None:
         """iida-network-security: zone・address・address-group・service・service-group・policy/rule。"""
@@ -1577,6 +1624,9 @@ class Validator:
 
         if "security" in nm:
             self._validate_security(_dict(nm["security"]))
+
+        if "evpn-vxlan" in nm:
+            self._validate_evpn(_dict(nm["evpn-vxlan"]))
 
         return len(self.errors) == 0
 

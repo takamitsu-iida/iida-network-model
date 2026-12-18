@@ -1,0 +1,89 @@
+module iida-network-evpn {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-evpn";
+  prefix "nevpn";
+
+  import iida-network-model {
+    prefix "nnm";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "BGP EVPN VXLAN overlay extension for iida-network-model: a simple
+     overlay for an IP CLOS (spine-leaf) fabric.
+
+     The overlay BGP sessions are written in layer3-layer/routing-config/bgp
+     (neighbors with address-family l2vpn-evpn, update-source Loopback0 and,
+     on the spines, route-reflector-client). This module says which devices
+     are VTEPs, how BUM traffic is carried and which VLANs are extended
+     across the fabric as Layer 2 VNIs.
+
+     Kept simple on purpose: the VTEP sources its tunnels from the device
+     loopback (physical-layer/device/loopback, Loopback0), BUM traffic is
+     carried by ingress replication, and every L2 VNI is present on every
+     VTEP.";
+
+  revision "2026-12-18" {
+    description "Initial version: VTEPs, ingress replication, L2 VNIs.";
+  }
+
+  augment "/nnm:network-model" {
+    container evpn-vxlan {
+      uses nnm:design-note;
+      description "BGP EVPN VXLAN overlay of the fabric.";
+
+      leaf replication {
+        type enumeration {
+          enum "ingress" {
+            description
+              "Ingress (head-end) replication: the ingress VTEP copies BUM
+               traffic to every remote VTEP of the VNI as unicast.";
+          }
+        }
+        default "ingress";
+        description "How broadcast, unknown unicast and multicast traffic is carried.";
+      }
+
+      list vtep {
+        key "device-id";
+        uses nnm:design-note;
+        description
+          "Devices that are VTEPs (normally the leaves). The VTEP address is
+           the device loopback (Loopback0), which must be reachable through
+           the underlay.";
+        leaf device-id {
+          type leafref {
+            path "../../../nnm:physical-layer/nnm:device/nnm:device-id";
+          }
+          description "Reference to the physical device.";
+        }
+      }
+
+      list l2vni {
+        key "vlan-id";
+        uses nnm:design-note;
+        description "VLANs extended across the fabric. Every VTEP gets every L2 VNI.";
+        leaf vlan-id {
+          type leafref {
+            path "../../../nnm:layer2-layer/nnm:vlan/nnm:vlan-id";
+          }
+          description "VLAN mapped to the VNI on every VTEP.";
+        }
+        leaf vni {
+          type uint32 {
+            range "1..16777215";
+          }
+          mandatory true;
+          description "Layer 2 VNI (24-bit VXLAN network identifier), unique in the fabric.";
+        }
+        leaf evi {
+          type uint16 {
+            range "1..65535";
+          }
+          description "EVPN instance number (vlan-based). Not written = the VLAN ID.";
+        }
+      }
+    }
+  }
+}

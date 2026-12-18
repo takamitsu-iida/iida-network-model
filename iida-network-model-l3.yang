@@ -495,6 +495,12 @@ submodule iida-network-model-l3 {
                 "Interface whose address sources the BGP session
                  (e.g. Loopback0 for iBGP between loopbacks).";
             }
+            leaf route-reflector-client {
+              type boolean;
+              description
+                "This device is a route reflector and the neighbor is its
+                 client (iBGP; for every address family of the neighbor).";
+            }
             leaf-list address-family {
               type enumeration {
                 enum "ipv4-unicast";
