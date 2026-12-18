@@ -356,6 +356,15 @@ submodule iida-network-model-l3 {
           default "true";
           description "Whether a higher-priority node preempts the current master.";
         }
+        leaf preempt-delay {
+          type uint16 {
+            range "0..3600";
+          }
+          units "seconds";
+          description
+            "Wait this long before preempting (e.g. until the routing protocols
+             of a rebooted node have converged). Not written = no delay.";
+        }
       }
 
       list route-policy {

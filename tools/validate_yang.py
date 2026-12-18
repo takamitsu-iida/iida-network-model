@@ -33,6 +33,8 @@ DEVICE_ROLE  = {"spine","leaf","core","distribution","access","border","oob","ot
 PORT_TYPE    = {"ethernet","ethernet-copper","ethernet-fiber","serial","other"}
 L2_MODE      = {"access","trunk","layer3"}
 STP_MODE = {"rapid-pvst","pvst","mst"}
+VTP_MODE     = {"transparent","off"}
+VLAN_LIST    = re.compile(r"^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$")
 LAG_MODE     = {"static","lacp-active","lacp-passive"}
 LACP_RATE    = {"slow","fast"}
 FHR_PROTO    = {"vrrp","hsrp","glbp"}
@@ -74,6 +76,7 @@ DESIGN_NOTE_PARENTS = {
     "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
     "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
     "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/device",
+    "layer2-layer/vtp", "layer2-layer/vtp/device",
     "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
     "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
     "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
@@ -368,6 +371,8 @@ class Validator:
         elif stp:
             if stp.get("mode") is not None:
                 self.chk_enum(stp["mode"], STP_MODE, "layer2-layer.spanning-tree.mode")
+            if "bpdu-guard" in stp and not isinstance(stp["bpdu-guard"], bool):
+                self.err("layer2-layer.spanning-tree.bpdu-guard: expected boolean")
             seen_stp = set()
             for i, x in enumerate(_list(stp.get("device"))):
                 did = x.get("device-id")
@@ -379,10 +384,49 @@ class Validator:
                     self.err(f"{p}: duplicate device-id")
                 seen_stp.add(did)
                 self.chk_device_ref(did, p)
+                if x.get("mode") is not None:
+                    self.chk_enum(x["mode"], STP_MODE, f"{p}.mode")
+                if "bpdu-guard" in x and not isinstance(x["bpdu-guard"], bool):
+                    self.err(f"{p}.bpdu-guard: expected boolean")
+                seen_vp: set[str] = set()
+                for j, vp in enumerate(_list(x.get("vlan-priority"))):
+                    q = f"{p}.vlan-priority[{j}]"
+                    vl = str(vp.get("vlans") or "") if isinstance(vp, dict) else ""
+                    if not vl:
+                        self.err(f"{q}: missing key 'vlans'")
+                        continue
+                    self.chk_pattern(vl, VLAN_LIST, f"{q}.vlans")
+                    if vl in seen_vp:
+                        self.err(f"{q}: duplicate vlans {vl!r}")
+                    seen_vp.add(vl)
+                    if vp.get("priority") is None:
+                        self.err(f"{q}: 'priority' is mandatory")
+                    else:
+                        self.chk_uint(vp["priority"], 0, 61440, f"{q}.priority")
+                if not any(k in x for k in ("mode", "bpdu-guard", "vlan-priority")):
+                    self.warn(f"{p}: nothing is set (mode, bpdu-guard or vlan-priority)")
+
+        vtp = l2.get("vtp")
+        if vtp is not None and not isinstance(vtp, dict):
+            self.err("layer2-layer.vtp: must be a mapping")
+        elif vtp:
+            if vtp.get("mode") is not None:
+                self.chk_enum(vtp["mode"], VTP_MODE, "layer2-layer.vtp.mode")
+            seen_vtp = set()
+            for i, x in enumerate(_list(vtp.get("device"))):
+                did = x.get("device-id")
+                p = f"layer2-layer.vtp.device[{did if did else i}]"
+                if not did:
+                    self.err(f"{p}: missing key 'device-id'")
+                    continue
+                if did in seen_vtp:
+                    self.err(f"{p}: duplicate device-id")
+                seen_vtp.add(did)
+                self.chk_device_ref(did, p)
                 if x.get("mode") is None:
                     self.err(f"{p}: 'mode' is mandatory")
                 else:
-                    self.chk_enum(x["mode"], STP_MODE, f"{p}.mode")
+                    self.chk_enum(x["mode"], VTP_MODE, f"{p}.mode")
 
         for i, lag in enumerate(_list(l2.get("link-aggregation"))):
             p = f"layer2-layer.link-aggregation[{i}]"
@@ -590,6 +634,8 @@ class Validator:
                 self.chk_ip_address(fhr["virtual-ip-address"], f"{p}.virtual-ip-address")
             if "priority" in fhr:
                 self.chk_uint(fhr["priority"], 0, 255, f"{p}.priority")
+            if "preempt-delay" in fhr:
+                self.chk_uint(fhr["preempt-delay"], 0, 3600, f"{p}.preempt-delay")
 
         # route-policy
         seen_rp: set[str] = set()

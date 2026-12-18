@@ -208,10 +208,19 @@ submodule iida-network-model-l2 {
           type spanning-tree-mode;
           description "Spanning-tree mode of every switch that has no entry in the device list.";
         }
+        leaf bpdu-guard {
+          type boolean;
+          description
+            "Enable BPDU guard by default on every edge (PortFast) port of every
+             switch: a port that receives a BPDU is error-disabled. Not written =
+             the platform default (off).";
+        }
         list device {
           key "device-id";
           uses design-note;
-          description "Spanning-tree mode of one switch (overrides the network-wide mode).";
+          description
+            "Settings of one switch: mode and bpdu-guard override the network-wide
+             values; vlan-priority makes it the root (or backup root) of VLANs.";
           leaf device-id {
             type leafref {
               path "../../../../physical-layer/device/device-id";
@@ -220,8 +229,67 @@ submodule iida-network-model-l2 {
           }
           leaf mode {
             type spanning-tree-mode;
+            description "Spanning-tree mode of this switch (not written = the network-wide mode).";
+          }
+          leaf bpdu-guard {
+            type boolean;
+            description "BPDU guard on edge ports of this switch (overrides the network-wide value).";
+          }
+          list vlan-priority {
+            key "vlans";
+            description
+              "Bridge priority of this switch for some VLANs (per-VLAN spanning
+               tree: rapid-pvst / pvst). The lowest priority becomes the root.";
+            leaf vlans {
+              type string {
+                pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*';
+              }
+              description "VLANs, comma-separated, ranges allowed (e.g. \"10,20-30\").";
+            }
+            leaf priority {
+              type uint16 {
+                range "0..61440";
+              }
+              mandatory true;
+              description "Bridge priority, a multiple of 4096 (default 32768).";
+            }
+          }
+        }
+      }
+
+      container vtp {
+        uses design-note;
+        description
+          "VLAN Trunking Protocol (Cisco). Not written = the platform default
+           (server: VLANs may be changed by VTP messages from other switches).";
+        leaf mode {
+          type enumeration {
+            enum "transparent" {
+              description "Do not take part in VTP; relay VTP messages.";
+            }
+            enum "off" {
+              description "Do not take part in VTP; do not relay.";
+            }
+          }
+          description "VTP mode of every switch that has no entry in the device list.";
+        }
+        list device {
+          key "device-id";
+          uses design-note;
+          description "VTP mode of one switch (overrides the network-wide mode).";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "Reference to the physical device.";
+          }
+          leaf mode {
+            type enumeration {
+              enum "transparent";
+              enum "off";
+            }
             mandatory true;
-            description "Spanning-tree mode of this switch.";
+            description "VTP mode of this switch.";
           }
         }
       }

@@ -53,6 +53,9 @@ network-model
 │       ├── lacp-rate / min-links
 │       ├── member-interface[]
 │       └── mlag                   # MLAG/vPC ピア設定
+│   ├── spanning-tree              # モード・BPDU ガード (全体と device[] ごと)
+│   │   └── device[]               # mode・bpdu-guard の上書き、vlan-priority[] (ルートにするプライオリティ)
+│   └── vtp                        # VTP のモード transparent/off (全体と device[] ごと。Cisco)
 │
 ├── layer3-layer
 │   ├── ip-subnet[]                # サブネット定義
@@ -546,9 +549,13 @@ module: iida-network-model
 
 LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択し、`mlag` サブコンテナで MLAG/vPC の対向デバイス・ドメインを記述します。`physical-connection/endpoint/lag-ref` から LAG ID を参照することで、どの物理接続が LAG メンバーかを明示できます。
 
+### `layer2-layer/spanning-tree` と `layer2-layer/vtp`
+
+スパニングツリーは、全体の `mode` (rapid-pvst / pvst / mst) と `bpdu-guard` (PortFast のポートで既定で BPDU ガード) を書き、`device[]` で機器ごとに上書きします。`device[].vlan-priority[]` (`vlans` は `10,20-30` の形、`priority` は 0〜61440 の 4096 の倍数) は、その機器を VLAN のルート (か予備) にするプライオリティで、VLAN ごとに動くモード (rapid-pvst / pvst) のときに使います。`vtp` は Cisco の VLAN Trunking Protocol のモードで、VTP に参加させないときに transparent か off を書きます。どれも書かなければ機種の既定のままです。
+
 ### `layer3-layer/first-hop-redundancy`
 
-デバイス・インタフェース・グループ ID の 3 キーで VRRP/HSRP/GLBP グループを定義します。`virtual-ip-address` がホストのデフォルトゲートウェイとして機能します。
+デバイス・インタフェース・グループ ID の 3 キーで VRRP/HSRP/GLBP グループを定義します。`virtual-ip-address` がホストのデフォルトゲートウェイとして機能します。`preempt-delay` (秒) は、優先度の高い機器が戻ってきたときに取り返すまでの待ち時間です。
 
 ### `layer3-layer/routing-config`
 
@@ -580,7 +587,7 @@ presence コンテナで、書くときは `intent` が必須です。
 | `change-id` | `string` (パターン `CHG-[0-9]{4}-[0-9]+`) | — | 決めた (最後に変えた) 変更の ID。`iida-network-maintenance` の計画書の `plan-id`。計画書の `reason`・`decision` に詳しい経緯がある |
 | `reference` | `string` のリスト | — | 理由の出どころの文書 (要件定義書・設計レビューの議事録・お客様の規程) の名前か URL |
 
-置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
+置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`・`spanning-tree` (と `spanning-tree/device`)・`vtp` (と `vtp/device`)、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
 
 ```yaml
 layer2-layer:
