@@ -30,7 +30,9 @@ module iida-network-number {
 
   revision "2026-12-19" {
     description
-      "Initial version: number policies per kind (ranges with usage,
+      "Policy versions (stage 2): version per kind and the site parameter
+       'number-policy-version'.
+       Initial version: number policies per kind (ranges with usage,
        rules, AS scope, ledger) and the allocation ledger (stage 1 of
        configbrain docs/number-policy/design.md).";
   }
@@ -58,6 +60,17 @@ module iida-network-number {
         description "How the numbers of one kind are used. One policy per kind.";
         leaf kind {
           type number-kind;
+        }
+        leaf version {
+          type uint32 {
+            range "1..max";
+          }
+          default "1";
+          description
+            "Version of the policy of this kind. Raise it when the rules
+             change. A site left on an older version has the site parameter
+             'number-policy-version' with that version: the numbers of its
+             devices are listed as left on the old version and not checked.";
         }
         list range {
           key "from";

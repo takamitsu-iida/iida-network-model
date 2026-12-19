@@ -648,6 +648,7 @@ layer2-layer:
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
 | 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
+| 2026-12-19   | `iida-network-number`: 種類ごとの policy の `version` と拠点の値 `number-policy-version` (古い版のまま残す拠点)。検証ツールに版の範囲の検査 |
 | 2026-12-19   | 独立モジュール `iida-network-number` (`number-plan`: 重なると困る番号の種類ごとのポリシー `policy` (range と usage・rule same-as-vlan / vlan-offset / loopback0・asn の scope・ledger) と台帳 `allocation` (kind・value・site・owner))。検証ツールに形の検査 (`_validate_number_plan`)。例 `examples/sample_number_policy.yaml` |
 | 2026-12-19   | `iida-network-address`: 拠点の値 `address-policy-version` (ポリシーの版を上げたとき、古い版のまま残す拠点にその版を書く)。検証ツールに版の範囲の検査 |
 | 2026-12-19   | routing-config/bgp に `network` (広告する経路) と `aggregate` (集約経路・summary-only)。`iida-network-address` に `advertisement-exception` (ブロックより長いマスクの広告の例外: prefix・site・via の回線・理由)。検証ツールに形の検査。例 `examples/sample_address_policy_dc.yaml` |

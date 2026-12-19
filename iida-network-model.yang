@@ -32,7 +32,13 @@ module iida-network-model {
                  FortiGate role).
                  Add routing-config/bgp/network and bgp/aggregate: IPv4
                  prefixes originated into BGP and aggregate routes
-                 (summary-only), to advertise an address block as one route.";
+                 (summary-only), to advertise an address block as one route.
+                 Add layer2-layer/port-protection: protection of the campus
+                 switch ports (DHCP snooping, dynamic ARP inspection, UDLD,
+                 802.1X, and the port roles edge / uplink with storm control,
+                 port security, IP source guard, RA guard, Auto-QoS, PoE and
+                 trust), and layer2-interface-config/protection: the role and
+                 the overrides of one port.";
   }
 
   revision "2026-12-15" {
