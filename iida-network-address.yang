@@ -37,7 +37,9 @@ module iida-network-address {
 
   revision "2026-12-19" {
     description
-      "Data centers (stage 3): part assign (rule: one address per device
+      "Advertisement exceptions (stage 4): prefixes longer than the block
+       advertised on chosen WAN circuits, with the reason.
+       Data centers (stage 3): part assign (rule: one address per device
        or per link, numbered from the device name; on-demand: allocated
        by people, listed in address-plan/allocation).
        Usage gateway (stage 2): the default gateway of a part as the n-th
@@ -289,6 +291,31 @@ module iida-network-address {
               description "Prefix lengths that may be allocated (any if omitted).";
             }
           }
+        }
+      }
+
+      list advertisement-exception {
+        key "prefix";
+        uses nnm:design-note;
+        description
+          "Prefixes longer than the site's block advertised to the WAN on
+           purpose (to steer traffic over redundant WAN circuits). The block
+           itself must still be advertised on every WAN exit of the site, so
+           that traffic falls back to the other circuit when the circuit of
+           the longer prefix fails. The reason goes in design-note.";
+        leaf prefix {
+          type string;
+          description "The longer prefix (network address and length), inside the site's block.";
+        }
+        leaf site {
+          type string;
+          mandatory true;
+          description "Site whose block holds the prefix (sites/site/site-id).";
+        }
+        leaf-list via {
+          type string;
+          min-elements 1;
+          description "WAN circuits (sites/circuit/circuit-id) on which the longer prefix is advertised.";
         }
       }
 

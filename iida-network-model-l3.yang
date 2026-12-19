@@ -570,6 +570,38 @@ submodule iida-network-model-l3 {
               description "Outbound route policy (overrides peer-group).";
             }
           }
+          list network {
+            key "prefix";
+            uses design-note;
+            description
+              "IPv4 prefixes originated into BGP (network ... mask). A prefix
+               is advertised only while exactly the same route is in the
+               routing table (connected, static or learned from the IGP).";
+            leaf prefix {
+              type inet:ip-prefix;
+              description "Prefix to originate (network address and length).";
+            }
+          }
+          list aggregate {
+            key "prefix";
+            uses design-note;
+            description
+              "IPv4 aggregate routes (aggregate-address): advertised while
+               BGP has at least one more specific route inside the prefix.
+               The way to advertise an address block as a single route
+               (see iida-network-address).";
+            leaf prefix {
+              type inet:ip-prefix;
+              description "Aggregate prefix (network address and length).";
+            }
+            leaf summary-only {
+              type boolean;
+              default "true";
+              description
+                "Advertise only the aggregate and suppress the more specific
+                 routes inside it.";
+            }
+          }
           list vrf {
             key "vrf";
             description "Per-VRF BGP address families (address-family ipv4/ipv6 vrf).";

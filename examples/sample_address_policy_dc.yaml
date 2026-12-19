@@ -4,6 +4,8 @@
 #   loopback (10.200.0.0/28)  : 機器ごとに /32。機器名の末尾の番号で決める (スパインは 1 番目から、リーフは 9 番目から)
 #   p2p      (10.200.0.32/27) : リンクごとに /31。スパインが小さい方のアドレスを持つ
 #   systems  (10.200.0.128/25): システムごとに人が払い出す (/26〜/28)。払い出しは台帳 address-plan/allocation に書く
+# 外への広告 (段階 4): スパインがそれぞれ WAN の回線 (A・B) の出口で、どちらにも /24 を集約 (aggregate-address) で出す。
+#   会計システムの /26 だけは回線 A に寄せる (長いマスクの例外。回線 A が切れたら回線 B の /24 で届く)。
 #   ./cb model check yang/examples/sample_address_policy_dc.yaml
 #   ./cb model alloc yang/examples/sample_address_policy_dc.yaml --site DC01 --part systems --length 28 --owner 監視
 #
@@ -42,6 +44,13 @@ network-model:
         design-note:
           intent: データセンターは外から /24 の 1 つに見せる。冗長化した WAN の経路の制御のときだけ長いマスクで広告する
           decided-on: "2026-12-19"
+    advertisement-exception:
+      - prefix: 10.200.0.128/26
+        site: DC01
+        via: [CIR-DC01-A]
+        design-note:
+          intent: 会計システムへの通信を回線 A に寄せる (帯域の大きい回線)。回線 A が切れたら回線 B の /24 で届く
+          decided-on: "2026-12-19"
     allocation:
       - {prefix: 10.200.0.128/26, site: DC01, part: systems, owner: 会計システム}
       - {prefix: 10.200.0.192/27, site: DC01, part: systems, owner: 人事システム}
@@ -50,6 +59,19 @@ network-model:
   sites:
     site-type:
       - {type-id: datacenter, name: データセンター, description: スパイン 2 台・リーフ 2 台}
+    circuit:
+      - circuit-id: CIR-DC01-A
+        carrier: Carrier-A
+        network: ipvpn-a
+        service-type: ip-vpn
+        role: primary
+        endpoint: [{site-id: DC01, device-id: spine01, interface-id: GigabitEthernet1/0/3}]
+      - circuit-id: CIR-DC01-B
+        carrier: Carrier-B
+        network: ipvpn-b
+        service-type: ip-vpn
+        role: backup
+        endpoint: [{site-id: DC01, device-id: spine02, interface-id: GigabitEthernet1/0/3}]
     site:
       - site-id: DC01
         name: 東京データセンター
@@ -68,6 +90,7 @@ network-model:
       interface:
       - {interface-id: GigabitEthernet1/0/1, description: to leaf01 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.32/31}
       - {interface-id: GigabitEthernet1/0/2, description: to leaf02 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.34/31}
+      - {interface-id: GigabitEthernet1/0/3, description: to Carrier-A (CIR-DC01-A), port-type: ethernet-copper, ip-address: 192.0.2.2/30}
     - device-id: spine02
       device-type: switch
       vendor: Cisco
@@ -79,6 +102,7 @@ network-model:
       interface:
       - {interface-id: GigabitEthernet1/0/1, description: to leaf01 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.36/31}
       - {interface-id: GigabitEthernet1/0/2, description: to leaf02 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.38/31}
+      - {interface-id: GigabitEthernet1/0/3, description: to Carrier-B (CIR-DC01-B), port-type: ethernet-copper, ip-address: 198.51.100.2/30}
     - device-id: leaf01
       device-type: switch
       vendor: Cisco
@@ -117,8 +141,10 @@ network-model:
     layer2-interface-config:
       - {device-id: spine01, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
       - {device-id: spine01, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: spine01, interface-id: GigabitEthernet1/0/3, l2-mode: layer3}
       - {device-id: spine02, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
       - {device-id: spine02, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: spine02, interface-id: GigabitEthernet1/0/3, l2-mode: layer3}
       - {device-id: leaf01, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
       - {device-id: leaf01, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
       - {device-id: leaf01, interface-id: GigabitEthernet1/0/10, l2-mode: access, access-vlan: 10}
@@ -127,9 +153,53 @@ network-model:
       - {device-id: leaf02, interface-id: GigabitEthernet1/0/10, l2-mode: access, access-vlan: 20}
   layer3-layer:
     layer3-interface-config:
+      - {device-id: spine01, interface-id: GigabitEthernet1/0/1, routing: {ospf-area: "0"}}
+      - {device-id: spine01, interface-id: GigabitEthernet1/0/2, routing: {ospf-area: "0"}}
+      - {device-id: spine02, interface-id: GigabitEthernet1/0/1, routing: {ospf-area: "0"}}
+      - {device-id: spine02, interface-id: GigabitEthernet1/0/2, routing: {ospf-area: "0"}}
+      - {device-id: leaf01, interface-id: GigabitEthernet1/0/1, routing: {ospf-area: "0"}}
+      - {device-id: leaf01, interface-id: GigabitEthernet1/0/2, routing: {ospf-area: "0"}}
+      - {device-id: leaf02, interface-id: GigabitEthernet1/0/1, routing: {ospf-area: "0"}}
+      - {device-id: leaf02, interface-id: GigabitEthernet1/0/2, routing: {ospf-area: "0"}}
       - device-id: leaf01
         interface-id: Vlan10
         addresses: [{ip-address: 10.200.0.129, prefix-length: 26}]
+        routing: {ospf-area: "0"}
       - device-id: leaf02
         interface-id: Vlan20
         addresses: [{ip-address: 10.200.0.193, prefix-length: 27}]
+        routing: {ospf-area: "0"}
+    route-policy:
+      - name: TO-WAN-A
+        description: 回線 A へ出す経路 (DC の /24 と、例外の会計システムの /26)
+        statement:
+          - {sequence: 10, action: permit, match-prefix: 10.200.0.0/24}
+      - name: TO-WAN-B
+        description: 回線 B へ出す経路 (DC の /24 だけ。集約の summary-only で中の経路は出ない)
+        statement:
+          - {sequence: 10, action: permit, match-prefix: 10.200.0.0/24}
+    routing-config:
+      - device-id: spine01
+        router-id: 10.200.0.1
+        ospf: {process-id: "1", area: [{area-id: "0"}]}
+        bgp:
+          local-asn: 65200
+          network: [{prefix: 10.200.0.128/26}]
+          aggregate: [{prefix: 10.200.0.0/24, summary-only: false}]
+          neighbor:
+            - {neighbor-address: 192.0.2.1, peer-asn: 64512, description: Carrier-A, export-policy: TO-WAN-A}
+      - device-id: spine02
+        router-id: 10.200.0.2
+        ospf: {process-id: "1", area: [{area-id: "0"}]}
+        bgp:
+          local-asn: 65200
+          network: [{prefix: 10.200.0.128/26}, {prefix: 10.200.0.192/27}]
+          aggregate: [{prefix: 10.200.0.0/24}]
+          neighbor:
+            - {neighbor-address: 198.51.100.1, peer-asn: 64513, description: Carrier-B, export-policy: TO-WAN-B}
+      - device-id: leaf01
+        router-id: 10.200.0.9
+        ospf: {process-id: "1", area: [{area-id: "0"}]}
+      - device-id: leaf02
+        router-id: 10.200.0.10
+        ospf: {process-id: "1", area: [{area-id: "0"}]}

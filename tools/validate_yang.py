@@ -88,6 +88,7 @@ DESIGN_NOTE_PARENTS = {
     "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
     "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
     "layer3-layer/routing-config/bgp/neighbor", "layer3-layer/routing-config/ospf/area",
+    "layer3-layer/routing-config/bgp/network", "layer3-layer/routing-config/bgp/aggregate",
     "layer3-layer/bgp-session",
     "management", "management/device-management",
     "services", "services/device-services",
@@ -97,7 +98,7 @@ DESIGN_NOTE_PARENTS = {
     "security/zone", "security/address", "security/address-group", "security/service",
     "security/service-group", "security/policy", "security/policy/rule",
     "evpn-vxlan", "evpn-vxlan/vtep", "evpn-vxlan/l2vni",
-    "address-plan", "address-plan/policy", "address-plan/allocation",
+    "address-plan", "address-plan/policy", "address-plan/allocation", "address-plan/advertisement-exception",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -832,6 +833,27 @@ class Validator:
                         self.err(f"{bvp}.vrf: leafref to unknown vrf {vname!r}")
                     for af in _list(bv.get("address-family")):
                         self.chk_enum(af, UNICAST_AF, f"{bvp}.address-family[]")
+                for kind in ("network", "aggregate"):     # 経路の広告 (IPv4)
+                    seen_px: set[str] = set()
+                    for j, x in enumerate(_list(bgp.get(kind))):
+                        x = _dict(x)
+                        px = x.get("prefix")
+                        q = f"{p}.bgp.{kind}[{px if px else j}]"
+                        if not px:
+                            self.err(f"{q}: missing required key 'prefix'")
+                            continue
+                        if str(px) in seen_px:
+                            self.err(f"{q}: duplicate prefix")
+                        seen_px.add(str(px))
+                        try:
+                            net = ipaddress.ip_network(str(px))
+                        except ValueError:
+                            self.err(f"{q}.prefix: {px!r} is not a network prefix (host bits must be zero)")
+                            continue
+                        if net.version != 4:
+                            self.err(f"{q}.prefix: only IPv4 prefixes")
+                        if "summary-only" in x and (kind != "aggregate" or not isinstance(x["summary-only"], bool)):
+                            self.err(f"{q}.summary-only: expected boolean (aggregate only)")
 
             ospf = _dict(rc.get("ospf"))
             if ospf:
@@ -1228,6 +1250,7 @@ class Validator:
                 else:
                     parts_of_policy.setdefault(pid, {})[name] = {}
         self._chk_allocations(ap, st, policy_of, parts_of_policy)
+        self._chk_adv_exceptions(ap, st, policy_of)
         for s in _list(st.get("site")):
             s = _dict(s)
             t = str(s.get("site-type"))
@@ -1299,6 +1322,40 @@ class Validator:
             self.chk_uint(r["offset"], 0, 4_294_967_295, f"{q}.role-offset[{j}].offset")
             if size is not None and isinstance(r["offset"], int) and r["offset"] >= size:
                 self.err(f"{q}.role-offset[{j}].offset: {r['offset']} is outside the part ({size} subnets of /{ln})")
+
+    def _chk_adv_exceptions(self, ap: dict, st: dict, policy_of: dict[str, str]) -> None:
+        """address-plan/advertisement-exception: a network prefix, a known site with a policy, and known circuits in via.
+        (Inside the block / the aggregate on every WAN exit are checked by configbrain's model check.)"""
+        site_type = {str(_dict(x).get("site-id")): str(_dict(x).get("site-type")) for x in _list(st.get("site"))}
+        circuits = {str(_dict(c).get("circuit-id")) for c in _list(st.get("circuit"))}
+        seen: set[str] = set()
+        for i, ex in enumerate(_list(ap.get("advertisement-exception"))):
+            ex = _dict(ex)
+            pre = ex.get("prefix")
+            q = f"address-plan.advertisement-exception[{pre if pre else i}]"
+            if not pre:
+                self.err(f"{q}: missing required key 'prefix'")
+                continue
+            if str(pre) in seen:
+                self.err(f"{q}: duplicate prefix")
+            seen.add(str(pre))
+            try:
+                ipaddress.ip_network(str(pre))
+            except ValueError:
+                self.err(f"{q}.prefix: {pre!r} is not a network prefix (host bits must be zero)")
+            sid = str(ex.get("site") or "")
+            if not sid:
+                self.err(f"{q}: 'site' is mandatory")
+            elif sid not in site_type:
+                self.err(f"{q}.site: leafref to unknown site {sid!r}")
+            elif site_type[sid] not in policy_of:
+                self.err(f"{q}.site: site {sid!r} (type {site_type[sid]!r}) has no address policy")
+            via = [str(v) for v in _list(ex.get("via"))]
+            if not via:
+                self.err(f"{q}.via: at least one WAN circuit is required")
+            for v in via:
+                if v not in circuits:
+                    self.err(f"{q}.via: leafref to unknown circuit {v!r}")
 
     def _chk_allocations(self, ap: dict, st: dict, policy_of: dict[str, str], parts: dict[str, dict[str, dict]]) -> None:
         """address-plan/allocation: a network prefix, a known site whose policy has the part, an on-demand part,

@@ -28,7 +28,10 @@ module iida-network-model {
                  access to the device itself accepted on the interface
                  (FortiGate allowaccess), and network-role: the kind of
                  network the interface connects to (lan / wan / dmz,
-                 FortiGate role).";
+                 FortiGate role).
+                 Add routing-config/bgp/network and bgp/aggregate: IPv4
+                 prefixes originated into BGP and aggregate routes
+                 (summary-only), to advertise an address block as one route.";
   }
 
   revision "2026-12-15" {
