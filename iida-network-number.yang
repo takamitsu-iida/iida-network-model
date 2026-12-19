@@ -1,0 +1,123 @@
+module iida-network-number {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-number";
+  prefix "nnum";
+
+  import iida-network-model {
+    prefix "nnm";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "Number plan extension for iida-network-model: the rules for numbers
+     that must not overlap (VLAN IDs, FHRP group numbers, VNIs, AS numbers,
+     router IDs, route targets) and the ledger of numbers allocated by
+     people.
+
+     The design keeps its literal numbers. Tools check them against the
+     policy: the number lies in a range of the policy, follows the rule of
+     its kind (FHRP group = VLAN ID of the SVI, VNI = offset + VLAN ID,
+     router ID = Loopback0 address), AS numbers follow the scope (one per
+     network, per site or per device), FHRP groups do not collide on a
+     segment, and no two VRFs export the same route target. Numbers of a
+     kind with 'ledger' true must be in the allocation list. An element
+     whose design-note has the reference 'N:<kind>' is an intended
+     exception and is listed instead of reported.
+
+     Documentation and checks only: tools that generate device
+     configurations never read it as configuration.";
+
+  revision "2026-12-19" {
+    description
+      "Initial version: number policies per kind (ranges with usage,
+       rules, AS scope, ledger) and the allocation ledger (stage 1 of
+       configbrain docs/number-policy/design.md).";
+  }
+
+  typedef number-kind {
+    type enumeration {
+      enum vlan { description "layer2-layer/vlan/vlan-id"; }
+      enum fhrp-group { description "layer3-layer/first-hop-redundancy/group-id"; }
+      enum vni { description "evpn-vxlan l2vni / l3vni vni"; }
+      enum asn { description "routing-config/bgp/local-asn"; }
+      enum router-id { description "routing-config/router-id"; }
+      enum route-target { description "layer3-layer/vrf route-target-export"; }
+      enum rd { description "layer3-layer/vrf/device/rd"; }
+    }
+  }
+
+  augment "/nnm:network-model" {
+    container number-plan {
+      uses nnm:design-note;
+      description "Number policies and the ledger of allocated numbers.";
+
+      list policy {
+        key "kind";
+        uses nnm:design-note;
+        description "How the numbers of one kind are used. One policy per kind.";
+        leaf kind {
+          type number-kind;
+        }
+        list range {
+          key "from";
+          description "Allowed ranges and their usage (numeric kinds: vlan, fhrp-group, vni, asn).";
+          leaf from { type uint32; }
+          leaf to { type uint32; mandatory true; }
+          leaf usage {
+            type string { length "1..64"; }
+            description "What the range is for (e.g. site LAN, servers).";
+          }
+        }
+        leaf rule {
+          type enumeration {
+            enum same-as-vlan { description "fhrp-group: the group number of an SVI is its VLAN ID."; }
+            enum vlan-offset { description "vni: the L2 VNI is offset + VLAN ID."; }
+            enum loopback0 { description "router-id: the router ID is the IPv4 address of Loopback0."; }
+          }
+          description "How the number follows from other values.";
+        }
+        leaf offset {
+          type uint32;
+          description "For rule vlan-offset.";
+        }
+        leaf scope {
+          type enumeration {
+            enum network { description "One AS number in the whole network."; }
+            enum site { description "The same AS within a site, different AS between sites."; }
+            enum device { description "A different AS on every device (e.g. eBGP fabrics)."; }
+          }
+          description "For kind asn.";
+        }
+        leaf ledger {
+          type boolean;
+          default "false";
+          description "Numbers of this kind in the design must be in the allocation list.";
+        }
+      }
+
+      list allocation {
+        key "kind value site";
+        uses nnm:design-note;
+        description "Numbers allocated by people (the ledger).";
+        leaf kind { type number-kind; }
+        leaf value {
+          type string { length "1..64"; }
+          description "The number (or RD / route target) as written in the design.";
+        }
+        leaf site {
+          type string;
+          description "Site the number belongs to (sites/site/site-id), when the number is per site.";
+        }
+        leaf owner {
+          type string { length "1..128"; }
+          description "Who or what uses the number.";
+        }
+        leaf description {
+          type string { length "1..256"; }
+          description "Free text.";
+        }
+      }
+    }
+  }
+}

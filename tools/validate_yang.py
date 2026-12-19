@@ -16,6 +16,8 @@ Checks:
   - address-plan (iida-network-address): address policies (block length, parts, usages or assign
     rules, the site types they apply to), the 'address-block' parameter of the sites they apply
     to, and the allocations of on-demand parts
+  - number-plan (iida-network-number): number policies per kind (ranges with usage, rules, AS
+    scope, ledger) and the allocation ledger
   - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
@@ -99,6 +101,7 @@ DESIGN_NOTE_PARENTS = {
     "security/service-group", "security/policy", "security/policy/rule",
     "evpn-vxlan", "evpn-vxlan/vtep", "evpn-vxlan/l2vni",
     "address-plan", "address-plan/policy", "address-plan/allocation", "address-plan/advertisement-exception",
+    "number-plan", "number-plan/policy", "number-plan/allocation",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -1116,6 +1119,92 @@ class Validator:
                 self.err(f"{p}.anycast-gateway-mac: {mac} is a multicast address")
         elif gw:
             self.err(f"{p}: 'anycast-gateway-mac' is required when an l2vni has a gateway")
+
+    NUMBER_KINDS = {"vlan": 4094, "fhrp-group": 4095, "vni": 16777215, "asn": 4_294_967_295,
+                    "router-id": None, "route-target": None, "rd": None}
+    NUMBER_RULES = {"same-as-vlan": "fhrp-group", "vlan-offset": "vni", "loopback0": "router-id"}
+
+    def _validate_number_plan(self, npl: dict, st: dict) -> None:
+        """iida-network-number: one policy per kind, ranges inside the kind's limits and not overlapping,
+        rules / scope / offset only for their kind, and the allocations (known kind, value in a range,
+        known site, no duplicate key)."""
+        pols: dict[str, dict] = {}
+        for i, pol in enumerate(_list(npl.get("policy"))):
+            if not isinstance(pol, dict):
+                self.err(f"number-plan.policy[{i}]: expected a mapping")
+                continue
+            kind = pol.get("kind")
+            p = f"number-plan.policy[{kind if kind is not None else i}]"
+            if kind not in self.NUMBER_KINDS:
+                self.err(f"{p}.kind: {kind!r} is not one of {sorted(self.NUMBER_KINDS)}")
+                continue
+            if kind in pols:
+                self.err(f"{p}: duplicate kind (one policy per kind)")
+            pols.setdefault(kind, pol)
+            top = self.NUMBER_KINDS[kind]
+            spans = []
+            for j, r in enumerate(_list(pol.get("range"))):
+                r = _dict(r)
+                q = f"{p}.range[{r.get('from', j)}]"
+                if top is None:
+                    self.err(f"{q}: ranges are only for numeric kinds (vlan, fhrp-group, vni, asn)")
+                    break
+                a, b = r.get("from"), r.get("to")
+                if not isinstance(a, int) or not isinstance(b, int):
+                    self.err(f"{q}: 'from' and 'to' must be integers")
+                    continue
+                if not 0 <= a <= b <= top:
+                    self.err(f"{q}: {a}..{b} is not a range within 0..{top}")
+                    continue
+                for a2, b2 in spans:
+                    if a <= b2 and a2 <= b:
+                        self.err(f"{q}: {a}..{b} overlaps {a2}..{b2}")
+                spans.append((a, b))
+            if "rule" in pol:
+                self.chk_enum(pol["rule"], set(self.NUMBER_RULES), f"{p}.rule")
+                if self.NUMBER_RULES.get(pol["rule"], kind) != kind:
+                    self.err(f"{p}.rule: {pol['rule']!r} is only for kind {self.NUMBER_RULES[pol['rule']]!r}")
+            if "offset" in pol:
+                if pol.get("rule") != "vlan-offset":
+                    self.err(f"{p}.offset: only with rule vlan-offset")
+                else:
+                    self.chk_uint(pol["offset"], 0, 16777215 - 4094, f"{p}.offset")
+            elif pol.get("rule") == "vlan-offset":
+                self.err(f"{p}: rule vlan-offset needs 'offset'")
+            if "scope" in pol:
+                if kind != "asn":
+                    self.err(f"{p}.scope: only for kind asn")
+                else:
+                    self.chk_enum(pol["scope"], {"network", "site", "device"}, f"{p}.scope")
+            if "ledger" in pol and not isinstance(pol["ledger"], bool):
+                self.err(f"{p}.ledger: expected boolean")
+        sites = {str(_dict(s).get("site-id")) for s in _list(st.get("site"))}
+        seen: set[tuple] = set()
+        for i, al in enumerate(_list(npl.get("allocation"))):
+            al = _dict(al)
+            kind, val = al.get("kind"), al.get("value")
+            q = f"number-plan.allocation[{kind},{val}]"
+            if kind not in self.NUMBER_KINDS:
+                self.err(f"{q}.kind: {kind!r} is not one of {sorted(self.NUMBER_KINDS)}")
+                continue
+            if val in (None, ""):
+                self.err(f"{q}: 'value' is mandatory")
+                continue
+            key = (kind, str(val), str(al.get("site") or ""))
+            if key in seen:
+                self.err(f"{q}: duplicate allocation")
+            seen.add(key)
+            if "site" in al and str(al["site"]) not in sites:
+                self.err(f"{q}.site: unknown site {al['site']!r}")
+            top = self.NUMBER_KINDS[kind]
+            if top is not None:
+                if not str(val).isdigit() or not 0 <= int(val) <= top:
+                    self.err(f"{q}.value: {val!r} is not a number within 0..{top}")
+                    continue
+                rngs = [(_dict(r).get("from"), _dict(r).get("to")) for r in _list(_dict(pols.get(kind)).get("range"))]
+                rngs = [(a, b) for a, b in rngs if isinstance(a, int) and isinstance(b, int)]
+                if rngs and not any(a <= int(val) <= b for a, b in rngs):
+                    self.err(f"{q}.value: {val} is outside the ranges of the {kind} policy")
 
     def _validate_address_plan(self, ap: dict, st: dict) -> None:
         """iida-network-address: policy (block-length, parts that fit in the block without overlapping,
@@ -2212,6 +2301,9 @@ class Validator:
 
         if "address-plan" in nm:
             self._validate_address_plan(_dict(nm["address-plan"]), _dict(nm.get("sites")))
+
+        if "number-plan" in nm:
+            self._validate_number_plan(_dict(nm["number-plan"]), _dict(nm.get("sites")))
 
         return len(self.errors) == 0
 

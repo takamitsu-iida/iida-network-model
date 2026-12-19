@@ -648,8 +648,9 @@ layer2-layer:
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
 | 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
-| 2026-12-19   | routing-config/bgp に `network` (広告する経路) と `aggregate` (集約経路・summary-only)。`iida-network-address` に `advertisement-exception` (ブロックより長いマスクの広告の例外: prefix・site・via の回線・理由)。検証ツールに形の検査。例 `examples/sample_address_policy_dc.yaml` |
+| 2026-12-19   | 独立モジュール `iida-network-number` (`number-plan`: 重なると困る番号の種類ごとのポリシー `policy` (range と usage・rule same-as-vlan / vlan-offset / loopback0・asn の scope・ledger) と台帳 `allocation` (kind・value・site・owner))。検証ツールに形の検査 (`_validate_number_plan`)。例 `examples/sample_number_policy.yaml` |
 | 2026-12-19   | `iida-network-address`: 拠点の値 `address-policy-version` (ポリシーの版を上げたとき、古い版のまま残す拠点にその版を書く)。検証ツールに版の範囲の検査 |
+| 2026-12-19   | routing-config/bgp に `network` (広告する経路) と `aggregate` (集約経路・summary-only)。`iida-network-address` に `advertisement-exception` (ブロックより長いマスクの広告の例外: prefix・site・via の回線・理由)。検証ツールに形の検査。例 `examples/sample_address_policy_dc.yaml` |
 | 2026-12-19   | `iida-network-address` に part の `assign` (rule: 機器ごとのループバック・リンクごとの /31 など、機器名の番号と役割の始まり・小さい方の側 / on-demand: 人が払い出す長さ) と台帳 `allocation` (prefix・site・part・owner)。検証ツールに assign の形と台帳の照合。例 `examples/sample_address_policy_dc.yaml` |
 | 2026-12-19   | `iida-network-address` の usage に `gateway` (部分の既定のゲートウェイ = 役割の範囲の n 番目)。検証ツールに n が範囲の数を超えないことの照合 |
 | 2026-12-19   | 独立モジュール `iida-network-address` (`address-plan/policy`: 拠点の型ごとのブロックの長さ・決まった切り方 `part`・用途の範囲 `usage`)。検証ツールに部分の重なり・ブロックへの収まり・範囲の重なりと部分への収まり・型ごとに 1 つ・拠点の `address-block` の書き方の照合 (`_validate_address_plan`)。例 `examples/sample_address_policy.yaml` (型紙 `templates/branch-warehouse.yaml`) |
@@ -708,6 +709,7 @@ yang/
     iida-network-security.yang           # ファイアウォール: ゾーン・オブジェクト・順番のある規則（任意）
     iida-network-evpn.yang               # EVPN VXLAN: VTEP と VLAN ごとの L2 VNI（任意。シンプルなオーバーレイ）
     iida-network-address.yang            # アドレスポリシー: 拠点のブロックの長さ・決まった切り方・用途の範囲（任意）
+    iida-network-number.yang             # 番号ポリシー: 重なると困る番号の範囲・規則・台帳（任意）
 ```
 
 ---
