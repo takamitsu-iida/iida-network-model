@@ -137,7 +137,13 @@ submodule iida-network-model-mgmt {
     }
     leaf proxy-arp {
       type boolean;
-      description "false: proxy ARP is disabled device-wide.";
+      description
+        "false: proxy ARP is disabled device-wide; true: enabled. Where the
+         platform has no device-wide command (Catalyst switches), it applies
+         to each routed interface with an IPv4 address (loopbacks excluded),
+         and layer3-interface-config proxy-arp overrides it per interface.
+         The default differs by release (Catalyst IOS XE 26.2.1 and later:
+         disabled; earlier: enabled).";
     }
     leaf icmp-redirects {
       type boolean;

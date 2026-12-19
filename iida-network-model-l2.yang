@@ -27,6 +27,110 @@ submodule iida-network-model-l2 {
     description "Spanning-tree mode, named independently of the vendor keyword.";
   }
 
+  typedef udld-port-mode {
+    type enumeration {
+      enum "normal" { description "UDLD in normal mode on the port."; }
+      enum "aggressive" { description "UDLD in aggressive mode on the port."; }
+      enum "none" { description "No UDLD on the port."; }
+    }
+    description "UDLD mode of one port.";
+  }
+
+  grouping port-protection-settings {
+    description
+      "Protection settings of a switch port. Used for the port roles (edge =
+       ports for end hosts, uplink = ports toward other switches and servers)
+       and for the overrides of one port. Each setting written on a port
+       replaces the same setting of the role as a whole.";
+    container storm-control {
+      description "Storm control (traffic suppression) on a physical port.";
+      leaf enabled {
+        type boolean;
+        default true;
+        description "false = no storm control (to turn off the role's setting on one port).";
+      }
+      leaf broadcast {
+        type decimal64 { fraction-digits 2; range "0..100"; }
+        description "Upper level for broadcast traffic, percent of the bandwidth.";
+      }
+      leaf multicast {
+        type decimal64 { fraction-digits 2; range "0..100"; }
+        description "Upper level for multicast traffic, percent of the bandwidth.";
+      }
+      leaf unicast {
+        type decimal64 { fraction-digits 2; range "0..100"; }
+        description "Upper level for unicast traffic, percent of the bandwidth.";
+      }
+      leaf action {
+        type enumeration { enum "shutdown"; enum "trap"; }
+        description "Action when a level is exceeded (not written = filter only).";
+      }
+    }
+    container port-security {
+      description "Port security (limit of MAC addresses) on an access port.";
+      leaf enabled {
+        type boolean;
+        default true;
+        description "false = no port security on this port.";
+      }
+      leaf maximum {
+        type uint16 { range "1..8192"; }
+        description
+          "Maximum number of secure MAC addresses. A port with a voice VLAN
+           needs at least 2 (the phone and the PC).";
+      }
+      leaf violation {
+        type enumeration { enum "protect"; enum "restrict"; enum "shutdown"; }
+        description "Action on a violation (not written = shutdown, the platform default).";
+      }
+      leaf sticky {
+        type boolean;
+        description "Keep learned MAC addresses as sticky secure addresses.";
+      }
+    }
+    leaf ip-source-guard {
+      type boolean;
+      description
+        "IP source guard on an access port (needs DHCP snooping on the access
+         VLAN).";
+    }
+    leaf ipv6-ra-guard {
+      type boolean;
+      description
+        "Drop IPv6 router advertisements from the port (RA guard policy with
+         device-role host; the name is ../ra-guard-policy of port-protection).";
+    }
+    leaf dot1x {
+      type boolean;
+      description "IEEE 802.1X authentication on an access port (needs port-protection/dot1x).";
+    }
+    leaf auto-qos-voip {
+      type boolean;
+      description "Auto-QoS for a Cisco IP phone; applied only to ports with a voice VLAN.";
+    }
+    container poe {
+      description "Power over Ethernet of a physical port (auto with no maximum = the platform default).";
+      leaf mode {
+        type enumeration { enum "auto"; enum "never"; }
+        description "Power mode.";
+      }
+      leaf max-milliwatts {
+        type uint32 { range "4000..60000"; }
+        description "Maximum power in milliwatts (mode auto).";
+      }
+    }
+    leaf udld {
+      type udld-port-mode;
+      description "UDLD on the port (members of a port-channel).";
+    }
+    leaf trust {
+      type boolean;
+      description
+        "Trusted port for DHCP snooping and dynamic ARP inspection (on the
+         switches that run them): the port toward DHCP servers and gateways.";
+    }
+  }
+
   grouping layer2-layer-group {
     container layer2-layer {
       description "Details about VLANs and Layer 2 configurations.";
@@ -111,6 +215,21 @@ submodule iida-network-model-l2 {
             path "../../vlan/vlan-id";
           }
           description "Native VLAN ID for trunk ports.";
+        }
+        container protection {
+          when "../l2-mode = 'access' or ../l2-mode = 'trunk'";
+          description
+            "Port protection of this port: the role (profile) and the settings
+             that differ from the role (../../port-protection).";
+          leaf profile {
+            type enumeration {
+              enum "edge" { description "Port for end hosts (default of access ports)."; }
+              enum "uplink" { description "Port toward switches, gateways and DHCP servers (default of trunks)."; }
+              enum "none" { description "No protection settings from a role."; }
+            }
+            description "Role of the port (not written = edge for access, uplink for trunk).";
+          }
+          uses port-protection-settings;
         }
       }
 
@@ -317,6 +436,120 @@ submodule iida-network-model-l2 {
               mandatory true;
               description "Bridge priority, a multiple of 4096 (default 32768).";
             }
+          }
+        }
+      }
+
+      container port-protection {
+        uses design-note;
+        description
+          "Protection of the switch ports (campus access). The roles edge and
+           uplink are written once for the network; a port takes the role of
+           its l2-mode (access = edge, trunk = uplink) unless its protection
+           says otherwise. Not written = no protection settings.";
+        container dhcp-snooping {
+          description "DHCP snooping of every switch (device[] overrides).";
+          leaf enabled {
+            type boolean;
+            default true;
+            description "false = no DHCP snooping.";
+          }
+          leaf vlans {
+            type string {
+              pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*';
+            }
+            description
+              "VLANs to snoop. Not written = the VLANs (access and voice) of the
+               switch's edge ports, so a switch without edge ports does not snoop.";
+          }
+        }
+        container arp-inspection {
+          description "Dynamic ARP inspection (needs DHCP snooping on the same VLANs).";
+          leaf enabled {
+            type boolean;
+            default true;
+            description "false = no dynamic ARP inspection.";
+          }
+          leaf vlans {
+            type string {
+              pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*';
+            }
+            description "VLANs to inspect. Not written = the switch's DHCP snooping VLANs.";
+          }
+        }
+        leaf udld {
+          type enumeration {
+            enum "enable" { description "UDLD normal mode on every fiber port."; }
+            enum "aggressive" { description "UDLD aggressive mode on every fiber port."; }
+            enum "none" { description "No switch-wide UDLD."; }
+          }
+          description "Switch-wide UDLD (fiber ports only; copper ports use the port setting udld).";
+        }
+        container dot1x {
+          description "IEEE 802.1X on the switch (ports use the setting dot1x).";
+          leaf enabled {
+            type boolean;
+            default true;
+            description "false = no 802.1X.";
+          }
+          leaf radius-group {
+            type string {
+              length "1..64";
+            }
+            description
+              "RADIUS server group of the default 802.1X method list. The group,
+               its servers and aaa new-model are not built from this model yet.";
+          }
+        }
+        leaf ra-guard-policy {
+          type string {
+            pattern '[A-Za-z0-9_.-]+';
+          }
+          default "RA-GUARD-HOST";
+          description "Name of the RA guard policy (device-role host) for ipv6-ra-guard.";
+        }
+        container edge {
+          description "Settings of edge ports (for end hosts).";
+          uses port-protection-settings;
+        }
+        container uplink {
+          description "Settings of uplink ports (toward switches, gateways and DHCP servers).";
+          uses port-protection-settings;
+        }
+        list device {
+          key "device-id";
+          uses design-note;
+          description "Switch-wide settings of one switch; each written item replaces the network-wide one.";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "Reference to the physical device.";
+          }
+          container dhcp-snooping {
+            leaf enabled { type boolean; default true; description "false = no DHCP snooping."; }
+            leaf vlans {
+              type string { pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*'; }
+              description "VLANs to snoop (not written = the edge VLANs of the switch).";
+            }
+            description "DHCP snooping of this switch.";
+          }
+          container arp-inspection {
+            leaf enabled { type boolean; default true; description "false = no dynamic ARP inspection."; }
+            leaf vlans {
+              type string { pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*'; }
+              description "VLANs to inspect (not written = the DHCP snooping VLANs).";
+            }
+            description "Dynamic ARP inspection of this switch.";
+          }
+          leaf udld {
+            type enumeration { enum "enable"; enum "aggressive"; enum "none"; }
+            description "Switch-wide UDLD of this switch.";
+          }
+          container dot1x {
+            leaf enabled { type boolean; default true; description "false = no 802.1X."; }
+            leaf radius-group { type string { length "1..64"; } description "RADIUS server group."; }
+            description "802.1X of this switch.";
           }
         }
       }

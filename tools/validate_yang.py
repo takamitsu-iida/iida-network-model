@@ -40,6 +40,12 @@ PORT_TYPE    = {"ethernet","ethernet-copper","ethernet-fiber","serial","other"}
 L2_MODE      = {"access","trunk","layer3"}
 STP_MODE = {"rapid-pvst","pvst","mst"}
 VTP_MODE     = {"transparent","off"}
+PROT_PROFILE = {"edge","uplink","none"}
+PROT_KEYS    = {"storm-control","port-security","ip-source-guard","ipv6-ra-guard","dot1x","auto-qos-voip","poe",
+                "udld","trust"}
+UDLD_PORT    = {"normal","aggressive","none"}
+UDLD_GLOBAL  = {"enable","aggressive","none"}
+RE_POLICY_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 VLAN_LIST    = re.compile(r"^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$")
 LAG_MODE     = {"static","lacp-active","lacp-passive"}
 LACP_RATE    = {"slow","fast"}
@@ -86,6 +92,7 @@ DESIGN_NOTE_PARENTS = {
     "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
     "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/mst", "layer2-layer/spanning-tree/device",
     "layer2-layer/vtp", "layer2-layer/vtp/device",
+    "layer2-layer/port-protection", "layer2-layer/port-protection/device",
     "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
     "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
     "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
@@ -240,6 +247,128 @@ class Validator:
         return ids
 
     # ── leafref helpers ────────────────────────────────────────────────────────
+
+    def chk_keys(self, obj: dict, allowed: set, path: str) -> None:
+        for k in obj:
+            if k not in allowed:
+                self.err(f"{path}: unknown key {k!r}, expected one of {sorted(allowed)}")
+
+    def chk_bool(self, val: Any, path: str) -> None:
+        if not isinstance(val, bool):
+            self.err(f"{path}: expected boolean, got {val!r}")
+
+    def chk_prot_settings(self, x: dict, p: str) -> None:
+        """Port protection settings (grouping port-protection-settings)."""
+        self.chk_keys(x, PROT_KEYS, p)
+        for k in ("ip-source-guard", "ipv6-ra-guard", "dot1x", "auto-qos-voip", "trust"):
+            if k in x:
+                self.chk_bool(x[k], f"{p}.{k}")
+        if "udld" in x:
+            self.chk_enum(x["udld"], UDLD_PORT, f"{p}.udld")
+        sc = x.get("storm-control")
+        if "storm-control" in x:
+            if not isinstance(sc, dict):
+                self.err(f"{p}.storm-control: must be a mapping")
+            else:
+                self.chk_keys(sc, {"enabled", "broadcast", "multicast", "unicast", "action"}, f"{p}.storm-control")
+                if "enabled" in sc:
+                    self.chk_bool(sc["enabled"], f"{p}.storm-control.enabled")
+                for t in ("broadcast", "multicast", "unicast"):
+                    if t in sc and (isinstance(sc[t], bool) or not isinstance(sc[t], (int, float))
+                                    or not 0 <= sc[t] <= 100 or round(sc[t], 2) != sc[t]):
+                        self.err(f"{p}.storm-control.{t}: {sc[t]!r} is not a percent 0..100 with at most 2 decimals")
+                if "action" in sc:
+                    self.chk_enum(sc["action"], {"shutdown", "trap"}, f"{p}.storm-control.action")
+                if sc.get("enabled", True) is not False and not any(t in sc for t in ("broadcast", "multicast", "unicast")):
+                    self.err(f"{p}.storm-control: write a level (broadcast, multicast or unicast) or enabled: false")
+        ps = x.get("port-security")
+        if "port-security" in x:
+            if not isinstance(ps, dict):
+                self.err(f"{p}.port-security: must be a mapping")
+            else:
+                self.chk_keys(ps, {"enabled", "maximum", "violation", "sticky"}, f"{p}.port-security")
+                for k in ("enabled", "sticky"):
+                    if k in ps:
+                        self.chk_bool(ps[k], f"{p}.port-security.{k}")
+                if "maximum" in ps:
+                    self.chk_uint(ps["maximum"], 1, 8192, f"{p}.port-security.maximum")
+                elif ps.get("enabled", True) is not False:
+                    self.err(f"{p}.port-security: 'maximum' is mandatory (or enabled: false)")
+                if "violation" in ps:
+                    self.chk_enum(ps["violation"], {"protect", "restrict", "shutdown"}, f"{p}.port-security.violation")
+        po = x.get("poe")
+        if "poe" in x:
+            if not isinstance(po, dict):
+                self.err(f"{p}.poe: must be a mapping")
+            else:
+                self.chk_keys(po, {"mode", "max-milliwatts"}, f"{p}.poe")
+                if "mode" in po:
+                    self.chk_enum(po["mode"], {"auto", "never"}, f"{p}.poe.mode")
+                if "max-milliwatts" in po:
+                    self.chk_uint(po["max-milliwatts"], 4000, 60000, f"{p}.poe.max-milliwatts")
+                    if po.get("mode") == "never":
+                        self.err(f"{p}.poe.max-milliwatts: only with mode auto")
+
+    def chk_port_protection(self, pp: Any) -> None:
+        """layer2-layer/port-protection."""
+        if pp is None:
+            return
+        p = "layer2-layer.port-protection"
+        if not isinstance(pp, dict):
+            self.err(f"{p}: must be a mapping")
+            return
+        sw = {"dhcp-snooping", "arp-inspection", "udld", "dot1x"}
+        self.chk_keys(pp, sw | {"ra-guard-policy", "edge", "uplink", "device", "design-note"}, p)
+
+        def switch_wide(x: dict, q: str) -> None:
+            for k in ("dhcp-snooping", "arp-inspection"):
+                if k in x:
+                    v = x[k]
+                    if v is None:
+                        continue
+                    if not isinstance(v, dict):
+                        self.err(f"{q}.{k}: must be a mapping")
+                        continue
+                    self.chk_keys(v, {"enabled", "vlans"}, f"{q}.{k}")
+                    if "enabled" in v:
+                        self.chk_bool(v["enabled"], f"{q}.{k}.enabled")
+                    if "vlans" in v:
+                        self.chk_pattern(str(v["vlans"]), VLAN_LIST, f"{q}.{k}.vlans")
+            if "udld" in x:
+                self.chk_enum(x["udld"], UDLD_GLOBAL, f"{q}.udld")
+            if "dot1x" in x:
+                v = x["dot1x"]
+                if not isinstance(v, dict):
+                    self.err(f"{q}.dot1x: must be a mapping")
+                else:
+                    self.chk_keys(v, {"enabled", "radius-group"}, f"{q}.dot1x")
+                    if "enabled" in v:
+                        self.chk_bool(v["enabled"], f"{q}.dot1x.enabled")
+                    if v.get("enabled", True) is not False and not v.get("radius-group"):
+                        self.err(f"{q}.dot1x: 'radius-group' is mandatory (or enabled: false)")
+
+        switch_wide(pp, p)
+        if "ra-guard-policy" in pp:
+            self.chk_pattern(pp["ra-guard-policy"], RE_POLICY_NAME, f"{p}.ra-guard-policy")
+        for role in ("edge", "uplink"):
+            if role in pp:
+                if not isinstance(pp[role], dict):
+                    self.err(f"{p}.{role}: must be a mapping")
+                else:
+                    self.chk_prot_settings(pp[role], f"{p}.{role}")
+        seen = set()
+        for i, x in enumerate(_list(pp.get("device"))):
+            did = x.get("device-id")
+            q = f"{p}.device[{did if did else i}]"
+            if not did:
+                self.err(f"{q}: missing key 'device-id'")
+                continue
+            if did in seen:
+                self.err(f"{q}: duplicate device-id")
+            seen.add(did)
+            self.chk_device_ref(did, q)
+            self.chk_keys(x, sw | {"device-id", "design-note"}, q)
+            switch_wide(x, q)
 
     def chk_device_ref(self, did: Any, path: str) -> bool:
         if did not in self.device_ids:
@@ -432,6 +561,16 @@ class Validator:
                 self.chk_vlan_ref(tv.get("vlan-id"), f"{p}.trunk-vlans")
             if "native-vlan" in l2if:
                 self.chk_vlan_ref(l2if["native-vlan"], f"{p}.native-vlan")
+            if "protection" in l2if:
+                pr = l2if["protection"]
+                if mode not in ("access", "trunk"):
+                    self.err(f"{p}.protection: only allowed when l2-mode is access or trunk")
+                if not isinstance(pr, dict):
+                    self.err(f"{p}.protection: must be a mapping")
+                else:
+                    if "profile" in pr:
+                        self.chk_enum(pr["profile"], PROT_PROFILE, f"{p}.protection.profile")
+                    self.chk_prot_settings({k: v for k, v in pr.items() if k != "profile"}, f"{p}.protection")
 
         seen_lag: set[tuple] = set()
         # spanning-tree (network-wide mode and per-device overrides)
@@ -498,6 +637,8 @@ class Validator:
                              f"(mode {x.get('mode') or stp.get('mode') or 'not written'})")
                 if not any(k in x for k in ("mode", "bpdu-guard", "vlan-priority", "mst-priority")):
                     self.warn(f"{p}: nothing is set (mode, bpdu-guard, vlan-priority or mst-priority)")
+
+        self.chk_port_protection(l2.get("port-protection"))
 
         vtp = l2.get("vtp")
         if vtp is not None and not isinstance(vtp, dict):
@@ -626,6 +767,8 @@ class Validator:
                 self.err(f"{p}.dhcp-client: an IPv4 address in addresses and dhcp-client: true cannot be used together")
             if "network-role" in l3if:
                 self.chk_enum(l3if["network-role"], NETWORK_ROLE, f"{p}.network-role")
+            if l3if.get("proxy-arp") not in (None, True, False):
+                self.err(f"{p}.proxy-arp: must be boolean")
             mga = _list(l3if.get("management-access"))
             for j, x in enumerate(mga):
                 self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")
