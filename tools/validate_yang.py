@@ -44,6 +44,7 @@ BGP_AF       = {"ipv4-unicast","ipv6-unicast","vpnv4-unicast","vpnv6-unicast","l
 UNICAST_AF   = {"ipv4-unicast","ipv6-unicast"}
 ISIS_TYPE    = {"level-1","level-2-only","level-1-2"}
 ISIS_NETTYPE = {"broadcast","point-to-point"}
+MGMT_ACCESS = {"ping","ssh","https","http","snmp","telnet"}
 SRV6_FORMAT  = {"usid-f3216"}
 OSPF_AREA_T  = {"standard","stub","nssa"}
 REDIST_SRC   = {"connected","static","ospf","bgp","rip"}
@@ -529,6 +530,11 @@ class Validator:
                     self.chk_ip_address(a_, f"{p}.dhcp-server.dns-server[{j}]")
                 if "lease-days" in dsv:
                     self.chk_uint(dsv["lease-days"], 1, 365, f"{p}.dhcp-server.lease-days")
+            mga = _list(l3if.get("management-access"))
+            for j, x in enumerate(mga):
+                self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")
+            if len(set(map(str, mga))) != len(mga):
+                self.err(f"{p}.management-access: duplicate protocol")
             relays = _list(l3if.get("dhcp-relay-address"))
             for j, ra in enumerate(relays):
                 self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")

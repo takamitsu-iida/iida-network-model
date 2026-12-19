@@ -130,6 +130,21 @@ submodule iida-network-model-l3 {
             "DHCP server addresses to which DHCP requests received on this
              interface are relayed (DHCP relay / IP helper address).";
         }
+        leaf-list management-access {
+          type enumeration {
+            enum ping;
+            enum ssh;
+            enum https;
+            enum http;
+            enum snmp;
+            enum telnet;
+          }
+          description
+            "Management access to the device itself that is accepted on
+             this interface (FortiGate: allowaccess). Protocols not listed
+             are not accepted on this interface. Absent means the device
+             default (nothing on FortiGate).";
+        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description
