@@ -1,0 +1,87 @@
+# アドレスポリシーの見本 (configbrain の docs/address-policy/design.md の段階 1)
+#
+# 数百拠点の企業網で使った決まり: 拠点ごとに /23 を割り当て、先頭の /24 をオフィス、2 つ目の /24 を倉庫に使う。
+# それぞれの /24 の中で 1〜31 はネットワーク機器、32〜249 は端末、250〜254 は使わない。WAN へは /23 を 1 つに束ねて広告する。
+# 拠点のブロックは拠点の値 address-block。S001・S002 は型紙から作り、S003 は機器を手で書いた拠点。
+# S003 の管理用のアドレスは倉庫の端末の範囲にあり、design-note の P:branch-v4 で意図した例外として通す。
+#   ./cb model check yang/examples/sample_address_policy.yaml
+
+network-model:
+  address-plan:
+    policy:
+      - policy-id: branch-v4
+        version: 1
+        description: 拠点に /23。オフィスと倉庫に /24 ずつ。WAN へは /23 に束ねて広告する
+        applies-to: {site-type: [branch-warehouse]}
+        block-length: 23
+        advertise: block
+        usage:
+          - usage-id: lan-standard
+            range:
+              - {role: network-device, from: 1, to: 31, description: L3 スイッチ・アクセススイッチ・無線 AP のコントローラなど}
+              - {role: client, from: 32, to: 249, description: DHCP で端末に払い出す}
+              - {role: reserved, from: 250, to: 254, description: 使わない (将来の用途のために空けておく)}
+        part:
+          - {name: office, length: 24, position: 0, usage: lan-standard, description: オフィスの LAN}
+          - {name: warehouse, length: 24, position: 1, usage: lan-standard, description: 倉庫の LAN}
+        design-note:
+          intent: 拠点の LAN をオフィスと倉庫に分け、WAN の経路は拠点ごとに 1 つにする
+          decided-on: "2026-12-19"
+  sites:
+    site-type:
+      - type-id: branch-warehouse
+        name: オフィスと倉庫のある拠点
+        description: L3 スイッチ 1 台、IP-VPN の回線 1 本。LAN はオフィスと倉庫
+        template: templates/branch-warehouse.yaml
+        parameter:
+          - {name: wan-pool, value: "10.250.0.0/16", description: WAN の /30 のプール (通信事業者の網のアドレス。拠点のブロックの外)}
+    site:
+      - site-id: S001
+        name: 営業所 1
+        site-type: branch-warehouse
+        parameter: [{name: index, value: "1"}, {name: address-block, value: "10.1.0.0/23"}]
+      - site-id: S002
+        name: 営業所 2
+        site-type: branch-warehouse
+        parameter: [{name: index, value: "2"}, {name: address-block, value: "10.1.2.0/23"}]
+      - site-id: S003
+        name: 物流センター 3
+        site-type: branch-warehouse
+        description: 倉庫の管理用のスイッチを手で書いた拠点
+        parameter: [{name: index, value: "3"}, {name: address-block, value: "10.1.4.0/23"}]
+  physical-layer:
+    device:
+      - device-id: s003-sw-01
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-24P"
+        os-version: "26.1"
+        role: core
+        location: {site-id: S003}
+        interface:
+          - {interface-id: "Vlan10", description: "OFFICE-GW", port-type: other}
+          - {interface-id: "Vlan20", description: "WAREHOUSE-GW", port-type: other}
+          - {interface-id: "Vlan30", description: "WAREHOUSE-MGMT", port-type: other}
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: "OFFICE"}
+      - {vlan-id: 20, name: "WAREHOUSE"}
+      - {vlan-id: 30, name: "WAREHOUSE-MGMT"}
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: s003-sw-01
+        interface-id: "Vlan10"
+        addresses: [{ip-address: "10.1.4.1", prefix-length: 24}]
+      - device-id: s003-sw-01
+        interface-id: "Vlan20"
+        addresses: [{ip-address: "10.1.5.1", prefix-length: 25}]
+      - device-id: s003-sw-01
+        interface-id: "Vlan30"
+        addresses: [{ip-address: "10.1.5.129", prefix-length: 25}]
+        design-note:
+          intent: 倉庫の管理端末のために倉庫の /24 の後半を分けた。ゲートウェイは後半の先頭に置く
+          reference: ["P:branch-v4"]
+  services:
+    ntp:
+      server:
+        - {address: "10.0.0.123", prefer: true}

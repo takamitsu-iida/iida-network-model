@@ -13,6 +13,8 @@ Checks:
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
   - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
   - evpn-vxlan (iida-network-evpn): VTEPs, BUM replication, L2 VNIs
+  - address-plan (iida-network-address): address policies (block length, parts, usages, the
+    site types they apply to) and the 'address-block' parameter of the sites they apply to
   - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
@@ -71,6 +73,7 @@ RE_PARAM = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
 OVERLAY_TYPE = {"ipsec","gre","dmvpn","sd-wan","other"}
 OVERLAY_TOPO = {"hub-and-spoke","full-mesh","point-to-point"}
 OVERLAY_ROLE = {"hub","spoke","peer"}
+ADDR_ROLE    = {"network-device","client","server","reserved"}
 
 # Where design-note (iida-network-model-notes) may appear. Paths are schema paths
 # below network-model ('' is network-model itself); list indices are dropped.
@@ -93,6 +96,7 @@ DESIGN_NOTE_PARENTS = {
     "security/zone", "security/address", "security/address-group", "security/service",
     "security/service-group", "security/policy", "security/policy/rule",
     "evpn-vxlan", "evpn-vxlan/vtep", "evpn-vxlan/l2vni",
+    "address-plan", "address-plan/policy",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -1090,6 +1094,134 @@ class Validator:
         elif gw:
             self.err(f"{p}: 'anycast-gateway-mac' is required when an l2vni has a gateway")
 
+    def _validate_address_plan(self, ap: dict, st: dict) -> None:
+        """iida-network-address: policy (block-length, parts that fit in the block without overlapping,
+        usages whose ranges fit in the part without overlapping, site types with at most one policy)
+        and the 'address-block' parameter of the sites the policies apply to."""
+        types = {str(_dict(t).get("type-id")) for t in _list(st.get("site-type"))}
+        policy_of: dict[str, str] = {}
+        block_len: dict[str, int] = {}
+        seen: set[str] = set()
+        for i, pol in enumerate(_list(ap.get("policy"))):
+            if not isinstance(pol, dict):
+                self.err(f"address-plan.policy[{i}]: expected a mapping")
+                continue
+            pid = pol.get("policy-id")
+            if pid in (None, ""):
+                self.err(f"address-plan.policy[{i}]: missing required key 'policy-id'")
+                continue
+            pid = str(pid)
+            p = f"address-plan.policy[{pid}]"
+            self.chk_pattern(pid, RE_NAME, f"{p}.policy-id")
+            if pid in seen:
+                self.err(f"{p}: duplicate policy-id")
+            seen.add(pid)
+            if "version" in pol:
+                self.chk_uint(pol["version"], 1, 4_294_967_295, f"{p}.version")
+            if "advertise" in pol:
+                self.chk_enum(pol["advertise"], {"block"}, f"{p}.advertise")
+            bl = pol.get("block-length")
+            if bl is None:
+                self.err(f"{p}: 'block-length' is mandatory")
+                continue
+            self.chk_uint(bl, 8, 32, f"{p}.block-length")
+            if not isinstance(bl, int) or not 8 <= bl <= 32:
+                continue
+            for t in _list(_dict(pol.get("applies-to")).get("site-type")):
+                t = str(t)
+                if t not in types:
+                    self.err(f"{p}.applies-to.site-type: leafref to unknown site-type {t!r}")
+                elif t in policy_of:
+                    self.err(f"{p}.applies-to.site-type: site-type {t!r} already has policy {policy_of[t]!r} (one policy per site type)")
+                else:
+                    policy_of[t], block_len[t] = pid, bl
+            usages: dict[str, list] = {}
+            for j, u in enumerate(_list(pol.get("usage"))):
+                u = _dict(u)
+                uid = u.get("usage-id")
+                if uid in (None, ""):
+                    self.err(f"{p}.usage[{j}]: missing required key 'usage-id'")
+                    continue
+                uid = str(uid)
+                self.chk_pattern(uid, RE_NAME, f"{p}.usage[{uid}].usage-id")
+                if uid in usages:
+                    self.err(f"{p}.usage[{uid}]: duplicate usage-id")
+                rs = []
+                for k, r in enumerate(_list(u.get("range"))):
+                    r = _dict(r)
+                    q = f"{p}.usage[{uid}].range[{k}]"
+                    if r.get("role") is None or r.get("from") is None or r.get("to") is None:
+                        self.err(f"{q}: 'role', 'from' and 'to' are mandatory")
+                        continue
+                    self.chk_enum(r["role"], ADDR_ROLE, f"{q}.role")
+                    self.chk_uint(r["from"], 0, 4_294_967_295, f"{q}.from")
+                    self.chk_uint(r["to"], 0, 4_294_967_295, f"{q}.to")
+                    if isinstance(r["from"], int) and isinstance(r["to"], int):
+                        if r["from"] > r["to"]:
+                            self.err(f"{q}: from {r['from']} is after to {r['to']}")
+                            continue
+                        for a, b, role in rs:
+                            if r["from"] <= b and a <= r["to"]:
+                                self.err(f"{q}: {r['from']}..{r['to']} overlaps {a}..{b} ({role})")
+                        rs.append((r["from"], r["to"], r["role"]))
+                usages[uid] = rs
+            spans: list[tuple[int, int, str]] = []
+            names: set[str] = set()
+            for j, pt in enumerate(_list(pol.get("part"))):
+                pt = _dict(pt)
+                name = pt.get("name")
+                if name in (None, ""):
+                    self.err(f"{p}.part[{j}]: missing required key 'name'")
+                    continue
+                name = str(name)
+                q = f"{p}.part[{name}]"
+                self.chk_pattern(name, RE_NAME, f"{q}.name")
+                if name in names:
+                    self.err(f"{q}: duplicate name")
+                names.add(name)
+                ln, pos = pt.get("length"), pt.get("position")
+                if ln is None or pos is None:
+                    self.err(f"{q}: 'length' and 'position' are mandatory")
+                    continue
+                self.chk_uint(ln, 8, 32, f"{q}.length")
+                self.chk_uint(pos, 0, 4_294_967_295, f"{q}.position")
+                if not (isinstance(ln, int) and isinstance(pos, int)):
+                    continue
+                if ln < bl:
+                    self.err(f"{q}.length: /{ln} is shorter than the block (/{bl})")
+                    continue
+                if pos >= 2 ** (ln - bl):
+                    self.err(f"{q}.position: {pos} is outside the block (a /{bl} has {2 ** (ln - bl)} subnets of /{ln})")
+                    continue
+                size = 2 ** (32 - ln)
+                a = pos * size
+                for x, y, other in spans:
+                    if a < y and x < a + size:
+                        self.err(f"{q}: overlaps part {other!r}")
+                spans.append((a, a + size, name))
+                if "usage" in pt:
+                    uid = str(pt["usage"])
+                    if uid not in usages:
+                        self.err(f"{q}.usage: leafref to unknown usage {uid!r}")
+                    else:
+                        for x, y, role in usages[uid]:
+                            if y >= size:
+                                self.err(f"{q}.usage: range {x}..{y} ({role}) of usage {uid!r} does not fit in a /{ln} (offsets 0..{size - 1})")
+        for s in _list(st.get("site")):
+            s = _dict(s)
+            t = str(s.get("site-type"))
+            blk = next((x.get("value") for x in _list(s.get("parameter")) if _dict(x).get("name") == "address-block"), None)
+            if blk is None or t not in policy_of:
+                continue
+            p = f"sites.site[{s.get('site-id')}].parameter[address-block]"
+            try:
+                net = ipaddress.ip_network(str(blk))
+            except ValueError:
+                self.err(f"{p}: {blk!r} is not a network prefix (host bits must be zero)")
+                continue
+            if net.version != 4:
+                self.err(f"{p}: only IPv4 blocks are supported for now")
+
     def _validate_security(self, sec: dict) -> None:
         """iida-network-security: zone・address・address-group・service・service-group・policy/rule。"""
         p = "security"
@@ -1821,6 +1953,9 @@ class Validator:
 
         if "evpn-vxlan" in nm:
             self._validate_evpn(_dict(nm["evpn-vxlan"]))
+
+        if "address-plan" in nm:
+            self._validate_address_plan(_dict(nm["address-plan"]), _dict(nm.get("sites")))
 
         return len(self.errors) == 0
 

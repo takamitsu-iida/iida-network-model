@@ -1,0 +1,190 @@
+module iida-network-address {
+  yang-version 1.1;
+  namespace "urn:iida:params:xml:ns:yang:iida-network-address";
+  prefix "naddr";
+
+  import iida-network-model {
+    prefix "nnm";
+  }
+
+  organization "IIDA Inc.";
+  contact "takamitsu iida";
+  description
+    "Address plan extension for iida-network-model: the rules for how the IP
+     addresses of a site are used (address policy).
+
+     A policy applies to one or more site types. Every site of those types
+     gets one address block (the site parameter 'address-block', e.g.
+     10.1.2.0/23) whose length the policy fixes. The policy cuts the block
+     into parts at fixed positions (e.g. the office LAN is the first /24 and
+     the warehouse LAN the second /24), and gives each part a usage: which
+     offsets from the start of the part are for network devices, for clients,
+     and which are reserved (not to be used).
+
+     The design keeps its literal addresses. Tools check them against the
+     policy: device addresses of a site lie inside its block, inside one
+     part, and in the network-device range; site blocks do not overlap.
+     An element whose design-note has the reference 'P:<policy-id>' is an
+     intended exception and is listed instead of reported as an error.
+
+     Addresses on WAN circuits (sites/circuit endpoints, network-role wan)
+     and out-of-band management addresses are not part of the site block
+     and are not checked.
+
+     Documentation and checks only: tools that generate device
+     configurations derive values from the policy but never read it as
+     configuration itself.";
+
+  revision "2026-12-19" {
+    description
+      "Initial version: address policies with fixed parts and usages
+       (stage 1 of configbrain docs/address-policy/design.md).";
+  }
+
+  augment "/nnm:network-model" {
+    container address-plan {
+      uses nnm:design-note;
+      description "Address policies of the network.";
+
+      list policy {
+        key "policy-id";
+        uses nnm:design-note;
+        description
+          "How the address block of a site is used. Agreed with the customer;
+           changes are rare and raise the version.";
+
+        leaf policy-id {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description "Unique identifier (referred to as P:<policy-id> in design-note references).";
+        }
+        leaf version {
+          type uint32 {
+            range "1..max";
+          }
+          default "1";
+          description "Version of the policy. Raise it when the rules change.";
+        }
+        leaf description {
+          type string { length "1..1024"; }
+          description "What the policy is for.";
+        }
+        container applies-to {
+          description "Which sites the policy applies to.";
+          leaf-list site-type {
+            type string;
+            description
+              "Site types (sites/site-type/type-id). A site type has at most
+               one policy.";
+          }
+        }
+        leaf block-length {
+          type uint8 {
+            range "8..32";
+          }
+          mandatory true;
+          description
+            "Prefix length of the address block of every site (IPv4). The
+             block is the site parameter 'address-block'.";
+        }
+        leaf advertise {
+          type enumeration {
+            enum "block" {
+              description
+                "Toward the WAN, the site is advertised as the block alone,
+                 however it is cut inside.";
+            }
+          }
+          default "block";
+          description "How the site is advertised toward the WAN.";
+        }
+
+        list usage {
+          key "usage-id";
+          description
+            "How addresses inside one part are used: ranges of offsets from
+             the start of the part, by role.";
+          leaf usage-id {
+            type string {
+              pattern '[a-zA-Z0-9_.-]+';
+              length "1..64";
+            }
+            description "Unique identifier of the usage within the policy.";
+          }
+          list range {
+            key "role from";
+            description "Offsets from..to (inclusive) are for the role.";
+            leaf role {
+              type enumeration {
+                enum "network-device" {
+                  description "Addresses of network devices (interfaces, gateways, loopbacks, management).";
+                }
+                enum "client" {
+                  description "Addresses handed out to clients (DHCP or fixed).";
+                }
+                enum "server" {
+                  description "Addresses of servers with fixed addresses.";
+                }
+                enum "reserved" {
+                  description "Not to be used.";
+                }
+              }
+              description "What the addresses are for.";
+            }
+            leaf from {
+              type uint32;
+              description "First offset from the start of the part (1 is the first host).";
+            }
+            leaf to {
+              type uint32;
+              mandatory true;
+              description "Last offset (inclusive). Must lie inside the part.";
+            }
+            leaf description {
+              type string { length "1..256"; }
+              description "Why the range is set aside this way.";
+            }
+          }
+        }
+
+        list part {
+          key "name";
+          description
+            "A fixed piece of the block: the position-th subnet of the given
+             length inside the block (position 0 is the first).";
+          leaf name {
+            type string {
+              pattern '[a-zA-Z0-9_.-]+';
+              length "1..64";
+            }
+            description "Name of the part (e.g., office, warehouse).";
+          }
+          leaf length {
+            type uint8 {
+              range "8..32";
+            }
+            mandatory true;
+            description "Prefix length of the part. Not shorter than the block.";
+          }
+          leaf position {
+            type uint32;
+            mandatory true;
+            description "Which subnet of that length inside the block.";
+          }
+          leaf usage {
+            type leafref {
+              path "../../usage/usage-id";
+            }
+            description "How addresses inside the part are used.";
+          }
+          leaf description {
+            type string { length "1..256"; }
+            description "What the part is for.";
+          }
+        }
+      }
+    }
+  }
+}

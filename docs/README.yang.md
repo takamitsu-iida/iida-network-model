@@ -648,6 +648,7 @@ layer2-layer:
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
 | 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
+| 2026-12-19   | 独立モジュール `iida-network-address` (`address-plan/policy`: 拠点の型ごとのブロックの長さ・決まった切り方 `part`・用途の範囲 `usage`)。検証ツールに部分の重なり・ブロックへの収まり・範囲の重なりと部分への収まり・型ごとに 1 つ・拠点の `address-block` の書き方の照合 (`_validate_address_plan`)。例 `examples/sample_address_policy.yaml` (型紙 `templates/branch-warehouse.yaml`) |
 | 2026-12-19   | `iida-network-evpn` に段階 2 (対称 IRB): `anycast-gateway-mac`、`l3vni` (vrf・vni・コアの vlan-id)、`l2vni` の `vrf`・`gateway` (IPv4)。検証ツールに L3 VNI・ゲートウェイの照合。例 `examples/sample_evpn_irb.yaml` |
 | 2026-12-13   | サブモジュール `iida-network-model-sites` (`sites`: 地域 `region`・拠点の型 `site-type`・拠点 `site`・WAN の回線 `circuit`) を追加。機器の `location` に `floor`・`floor-level` を足し、`room` を階の中の部屋にし、`site-id` を `sites/site` への leafref (`require-instance false`) にした。構成図と一覧のためのもので、コンフィグの生成には使わない |
 | 2026-12-12   | サブモジュール `iida-network-model-notes` (`design-note`: なぜこうしているかの記録。`intent`・`decided-by`・`decided-on`・`change-id`・`reference`) を追加し、ネットワーク全体と主な要素 (機器・インタフェース・接続・VLAN・L2 / L3 のインタフェースの設定・リンクアグリゲーション・サブネット・VRF・静的経路・FHRP・ルートポリシー・ルーティングのプロセス・BGP のピアグループとネイバー・OSPF のエリア・BGP のセッション・管理・サービス) と、独立モジュール (acl・qos・nat・srv6) の要素に置けるようにした。コンフィグの生成には使わない |
@@ -702,6 +703,7 @@ yang/
     iida-network-srv6.yang               # SRv6: ロケーター・encapsulation・IS-IS / BGP のロケーター（任意）
     iida-network-security.yang           # ファイアウォール: ゾーン・オブジェクト・順番のある規則（任意）
     iida-network-evpn.yang               # EVPN VXLAN: VTEP と VLAN ごとの L2 VNI（任意。シンプルなオーバーレイ）
+    iida-network-address.yang            # アドレスポリシー: 拠点のブロックの長さ・決まった切り方・用途の範囲（任意）
 ```
 
 ---
@@ -726,6 +728,7 @@ yang/
 | `iida-network-nat.yang` | `.../device`, `.../layer3-interface-config` | NAT プール、スタティック NAT、ダイナミック NAT、PAT、inside/outside 指定 |
 | `iida-network-security.yang` | `/network-model` (security) | ゾーン (機器ごとのインタフェース)、アドレス (subnet / range / fqdn) とグループ、サービス (tcp / udp のポート・icmp) とグループ、機器ごとの規則 (sequence の順。from / to ゾーン・送信元・宛先・サービス・allow / deny・ログ・送信元 NAT・任意のアプリケーション)。オブジェクトは網全体で共有し、機器は規則が使うものだけを作る。ACL (インタフェースに付く・オブジェクトを持たない) とは分ける |
 | `iida-network-evpn.yang` | `/network-model` (evpn-vxlan) | IP CLOS のシンプルなオーバーレイ: BUM の運び方 (`replication`: ingress)、VTEP になる機器 (`vtep`。送り元は device の loopback)、VLAN ごとの L2 VNI (`l2vni`: vlan-id・vni・evi。evi を書かなければ VLAN ID。分散エニーキャストゲートウェイは `vrf`・`gateway`)、対称 IRB の VRF ごとの L3 VNI (`l3vni`: vrf・vni・コアの vlan-id) とゲートウェイの MAC (`anycast-gateway-mac`)。VRF の RT・RD は `layer3-layer/vrf`、BGP は `routing-config/bgp/vrf`。オーバーレイの BGP は `routing-config/bgp` のネイバー (`address-family: [l2vpn-evpn]`・`update-source`・`route-reflector-client`) |
+| `iida-network-address.yang` | `/network-model` (address-plan) | アドレスポリシー (`policy`): 当てはまる拠点の型 (`applies-to/site-type`。型ごとに 1 つ)、拠点のブロックの長さ (`block-length`。ブロックは拠点の値 `address-block`)、外への広告 (`advertise: block`)、ブロックの中の決まった切り方 (`part`: name・length・position・usage)、部分の中の用途の範囲 (`usage/range`: role = network-device / client / server / reserved、部分の先頭からの位置 from..to)、版 (`version`)。設計書は値を直に書き、ツールがポリシーと照合する。意図した例外は design-note の reference に `P:<policy-id>` |
 | `iida-network-srv6.yang` | `.../layer3-layer/routing-config` | SRv6 のロケーター (uSID f3216)、encapsulation の送信元アドレス、IS-IS が広告するロケーター・BGP が L3VPN の SID を割り当てるロケーター |
 
 ---
@@ -771,7 +774,8 @@ python3 -m pyang --strict -p yang yang/iida-network-model.yang \
     yang/iida-network-nat.yang \
     yang/iida-network-srv6.yang \
     yang/iida-network-security.yang \
-    yang/iida-network-evpn.yang
+    yang/iida-network-evpn.yang \
+    yang/iida-network-address.yang
 
 # ツリー表示（全モジュール展開）
 python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
@@ -780,7 +784,8 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
     yang/iida-network-nat.yang \
     yang/iida-network-srv6.yang \
     yang/iida-network-security.yang \
-    yang/iida-network-evpn.yang
+    yang/iida-network-evpn.yang \
+    yang/iida-network-address.yang
 ```
 
 ---
