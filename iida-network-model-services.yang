@@ -12,7 +12,7 @@ submodule iida-network-model-services {
 
   description
     "Network services used by devices (common settings that are not part of the
-     topology): NTP and syslog. Settings under services/ntp and services/syslog
+     topology): NTP, syslog, DNS and SNMP. Settings under services/ntp and services/syslog
      apply to every device; services/device-services/ntp and .../syslog replace
      them for a single device.";
 
@@ -94,6 +94,53 @@ submodule iida-network-model-services {
     }
   }
 
+  grouping snmp-settings {
+    description
+      "SNMP v1/v2c agent (2026-12-19). The community names are written in the
+       model as plain values (v2c sends them in clear text anyway).";
+    leaf location {
+      type string { length "1..255"; }
+      description "System location returned to SNMP managers.";
+    }
+    leaf contact {
+      type string { length "1..255"; }
+      description "System contact returned to SNMP managers.";
+    }
+    list community {
+      key "name";
+      description "SNMP v1/v2c communities.";
+      leaf name {
+        type string {
+          length "1..32";
+          pattern '[A-Za-z0-9_.-]+';
+        }
+        description "Community name.";
+      }
+      leaf access {
+        type enumeration {
+          enum "read-only";
+          enum "read-write";
+        }
+        default "read-only";
+        description "Access granted to managers using this community.";
+      }
+    }
+    list trap-receiver {
+      key "address";
+      ordered-by user;
+      description "Managers that receive SNMP v2c notifications (traps).";
+      leaf address {
+        type inet:ipv4-address;
+        description "IPv4 address of the manager.";
+      }
+      leaf community {
+        type leafref { path "../../community/name"; }
+        mandatory true;
+        description "Community sent with the notifications.";
+      }
+    }
+  }
+
   // ===========================================================================
   // Services
   // ===========================================================================
@@ -115,6 +162,11 @@ submodule iida-network-model-services {
       container dns {
         description "Name servers used by every device unless overridden per device.";
         uses dns-servers;
+      }
+
+      container snmp {
+        description "SNMP agent used by every device unless overridden per device.";
+        uses snmp-settings;
       }
 
       list device-services {
@@ -143,6 +195,12 @@ submodule iida-network-model-services {
           presence "Use these syslog settings instead of services/syslog.";
           description "Syslog settings for this device (replaces services/syslog).";
           uses syslog-servers;
+        }
+
+        container snmp {
+          presence "Use these SNMP settings instead of services/snmp.";
+          description "SNMP agent for this device (replaces services/snmp).";
+          uses snmp-settings;
         }
       }
     } // end services

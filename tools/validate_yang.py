@@ -1386,7 +1386,45 @@ class Validator:
             if "idle-timeout-minutes" in rl:
                 self.chk_uint(rl["idle-timeout-minutes"], 0, 35791, f"{p}.remote-login.idle-timeout-minutes")
 
+    def _validate_snmp(self, s: dict, p: str) -> None:
+        for k in ("location", "contact"):
+            if k in s and not (isinstance(s[k], str) and 1 <= len(s[k]) <= 255):
+                self.err(f"{p}.{k}: expected a string of 1..255 characters")
+        names: set[str] = set()
+        for j, c in enumerate(_list(s.get("community"))):
+            c = _dict(c)
+            name = c.get("name")
+            if not name:
+                self.err(f"{p}.community[{j}]: missing required key 'name'")
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,32}", str(name)):
+                self.err(f"{p}.community[{j}].name: {name!r} must be 1..32 of A-Z a-z 0-9 _ . -")
+            if str(name) in names:
+                self.err(f"{p}.community[{name}]: duplicate name")
+            names.add(str(name))
+            if "access" in c:
+                self.chk_enum(c["access"], {"read-only", "read-write"}, f"{p}.community[{name}].access")
+        seen: set[str] = set()
+        for j, t in enumerate(_list(s.get("trap-receiver"))):
+            t = _dict(t)
+            addr = t.get("address")
+            if not addr:
+                self.err(f"{p}.trap-receiver[{j}]: missing required key 'address'")
+                continue
+            tp = f"{p}.trap-receiver[{addr}]"
+            self.chk_ip_address(addr, f"{tp}.address")
+            if ":" in str(addr):
+                self.err(f"{tp}.address: must be an IPv4 address")
+            if str(addr) in seen:
+                self.err(f"{tp}: duplicate address")
+            seen.add(str(addr))
+            if not t.get("community"):
+                self.err(f"{tp}: missing mandatory leaf 'community'")
+            elif str(t["community"]) not in names:
+                self.err(f"{tp}.community: leafref to unknown community {t['community']!r} (not in {p}.community)")
+
     def _validate_services(self, svc: dict) -> None:
+        self._validate_snmp(_dict(svc.get("snmp")), "services.snmp")
         self._validate_ntp(_dict(svc.get("ntp")), "services.ntp")
         self._validate_dns(_dict(svc.get("dns")), "services.dns")
         self._validate_syslog(_dict(svc.get("syslog")), "services.syslog")
@@ -1408,6 +1446,8 @@ class Validator:
                 self._validate_syslog(_dict(ds.get("syslog")), f"{p}.syslog")
             if "dns" in ds:
                 self._validate_dns(_dict(ds.get("dns")), f"{p}.dns")
+            if "snmp" in ds:
+                self._validate_snmp(_dict(ds.get("snmp")), f"{p}.snmp")
 
     # ── sites (iida-network-model-sites) ────────────────────────────────────
 
