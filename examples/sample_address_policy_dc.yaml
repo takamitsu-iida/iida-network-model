@@ -1,0 +1,135 @@
+# データセンターのアドレスポリシーの見本 (configbrain の docs/address-policy/design.md の段階 3)
+#
+# データセンターに /24 を 1 つ割り当て、外へは /24 だけを広告する。ループバックと機器間のリンクも /24 の中に置く。
+#   loopback (10.200.0.0/28)  : 機器ごとに /32。機器名の末尾の番号で決める (スパインは 1 番目から、リーフは 9 番目から)
+#   p2p      (10.200.0.32/27) : リンクごとに /31。スパインが小さい方のアドレスを持つ
+#   systems  (10.200.0.128/25): システムごとに人が払い出す (/26〜/28)。払い出しは台帳 address-plan/allocation に書く
+#   ./cb model check yang/examples/sample_address_policy_dc.yaml
+#   ./cb model alloc yang/examples/sample_address_policy_dc.yaml --site DC01 --part systems --length 28 --owner 監視
+#
+network-model:
+  address-plan:
+    policy:
+      - policy-id: datacenter-v4
+        version: 1
+        description: データセンターに /24。ループバック・リンク・システムを /24 の中に置き、外へは /24 だけを広告する
+        applies-to: {site-type: [datacenter]}
+        block-length: 24
+        advertise: block
+        part:
+          - name: loopback
+            length: 28
+            position: 0
+            description: 機器のループバック
+            assign:
+              kind: rule
+              per: device
+              length: 32
+              by: name-number
+              role-offset:
+                - {role: spine, offset: 1}
+                - {role: leaf, offset: 9}
+          - name: p2p
+            length: 27
+            position: 1
+            description: スパインとリーフの間のリンク
+            assign: {kind: rule, per: link, length: 31, lower-side: [spine, leaf]}
+          - name: systems
+            length: 25
+            position: 1
+            description: システムごとのサブネット
+            assign: {kind: on-demand, lengths: [26, 27, 28]}
+        design-note:
+          intent: データセンターは外から /24 の 1 つに見せる。冗長化した WAN の経路の制御のときだけ長いマスクで広告する
+          decided-on: "2026-12-19"
+    allocation:
+      - {prefix: 10.200.0.128/26, site: DC01, part: systems, owner: 会計システム}
+      - {prefix: 10.200.0.192/27, site: DC01, part: systems, owner: 人事システム}
+      - {prefix: 10.200.0.224/28, site: DC01, part: systems, owner: 予備 (検証環境),
+         design-note: {intent: 2027 年の検証環境のために先に取っておく}}
+  sites:
+    site-type:
+      - {type-id: datacenter, name: データセンター, description: スパイン 2 台・リーフ 2 台}
+    site:
+      - site-id: DC01
+        name: 東京データセンター
+        site-type: datacenter
+        parameter: [{name: address-block, value: "10.200.0.0/24"}]
+  physical-layer:
+    device:
+    - device-id: spine01
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: spine
+      location: {site-id: DC01}
+      loopback: 10.200.0.1/32
+      interface:
+      - {interface-id: GigabitEthernet1/0/1, description: to leaf01 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.32/31}
+      - {interface-id: GigabitEthernet1/0/2, description: to leaf02 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.34/31}
+    - device-id: spine02
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: spine
+      location: {site-id: DC01}
+      loopback: 10.200.0.2/32
+      interface:
+      - {interface-id: GigabitEthernet1/0/1, description: to leaf01 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.36/31}
+      - {interface-id: GigabitEthernet1/0/2, description: to leaf02 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.38/31}
+    - device-id: leaf01
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: leaf
+      location: {site-id: DC01}
+      loopback: 10.200.0.9/32
+      interface:
+      - {interface-id: GigabitEthernet1/0/1, description: to spine01 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.33/31}
+      - {interface-id: GigabitEthernet1/0/2, description: to spine02 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.37/31}
+      - {interface-id: GigabitEthernet1/0/10, description: 会計システム, port-type: ethernet-copper}
+      - {interface-id: Vlan10, description: ACCOUNTING-GW, port-type: other}
+    - device-id: leaf02
+      device-type: switch
+      vendor: Cisco
+      model: C9300-48P
+      os-version: '26.1'
+      role: leaf
+      location: {site-id: DC01}
+      loopback: 10.200.0.10/32
+      interface:
+      - {interface-id: GigabitEthernet1/0/1, description: to spine01 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.35/31}
+      - {interface-id: GigabitEthernet1/0/2, description: to spine02 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.39/31}
+      - {interface-id: GigabitEthernet1/0/10, description: 人事システム, port-type: ethernet-copper}
+      - {interface-id: Vlan20, description: HR-GW, port-type: other}
+    physical-connection:
+    - {connection-id: spine01-leaf01, endpoint: [{device-id: spine01, interface-id: GigabitEthernet1/0/1}, {device-id: leaf01, interface-id: GigabitEthernet1/0/1}]}
+    - {connection-id: spine01-leaf02, endpoint: [{device-id: spine01, interface-id: GigabitEthernet1/0/2}, {device-id: leaf02, interface-id: GigabitEthernet1/0/1}]}
+    - {connection-id: spine02-leaf01, endpoint: [{device-id: spine02, interface-id: GigabitEthernet1/0/1}, {device-id: leaf01, interface-id: GigabitEthernet1/0/2}]}
+    - {connection-id: spine02-leaf02, endpoint: [{device-id: spine02, interface-id: GigabitEthernet1/0/2}, {device-id: leaf02, interface-id: GigabitEthernet1/0/2}]}
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: ACCOUNTING}
+      - {vlan-id: 20, name: HR}
+    layer2-interface-config:
+      - {device-id: spine01, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: spine01, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: spine02, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: spine02, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: leaf01, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: leaf01, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: leaf01, interface-id: GigabitEthernet1/0/10, l2-mode: access, access-vlan: 10}
+      - {device-id: leaf02, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: leaf02, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: leaf02, interface-id: GigabitEthernet1/0/10, l2-mode: access, access-vlan: 20}
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: leaf01
+        interface-id: Vlan10
+        addresses: [{ip-address: 10.200.0.129, prefix-length: 26}]
+      - device-id: leaf02
+        interface-id: Vlan20
+        addresses: [{ip-address: 10.200.0.193, prefix-length: 27}]

@@ -13,8 +13,9 @@ Checks:
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
   - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
   - evpn-vxlan (iida-network-evpn): VTEPs, BUM replication, L2 VNIs
-  - address-plan (iida-network-address): address policies (block length, parts, usages, the
-    site types they apply to) and the 'address-block' parameter of the sites they apply to
+  - address-plan (iida-network-address): address policies (block length, parts, usages or assign
+    rules, the site types they apply to), the 'address-block' parameter of the sites they apply
+    to, and the allocations of on-demand parts
   - sites (iida-network-model-sites): regions, site types, sites, WAN circuits, overlays, and the
     device location (site-id refers to sites/site when present, floor / floor-level)
 """
@@ -96,7 +97,7 @@ DESIGN_NOTE_PARENTS = {
     "security/zone", "security/address", "security/address-group", "security/service",
     "security/service-group", "security/policy", "security/policy/rule",
     "evpn-vxlan", "evpn-vxlan/vtep", "evpn-vxlan/l2vni",
-    "address-plan", "address-plan/policy",
+    "address-plan", "address-plan/policy", "address-plan/allocation",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
 
@@ -1101,6 +1102,7 @@ class Validator:
         types = {str(_dict(t).get("type-id")) for t in _list(st.get("site-type"))}
         policy_of: dict[str, str] = {}
         block_len: dict[str, int] = {}
+        parts_of_policy: dict[str, dict[str, dict]] = {}   # policy-id → part name → assign
         seen: set[str] = set()
         for i, pol in enumerate(_list(ap.get("policy"))):
             if not isinstance(pol, dict):
@@ -1220,6 +1222,12 @@ class Validator:
                         for x, y, role in usages[uid]:
                             if y >= size:
                                 self.err(f"{q}.usage: range {x}..{y} ({role}) of usage {uid!r} does not fit in a /{ln} (offsets 0..{size - 1})")
+                if "assign" in pt:
+                    self._chk_assign(_dict(pt["assign"]), ln, "usage" in pt, f"{q}.assign")
+                    parts_of_policy.setdefault(pid, {})[name] = _dict(pt["assign"])
+                else:
+                    parts_of_policy.setdefault(pid, {})[name] = {}
+        self._chk_allocations(ap, st, policy_of, parts_of_policy)
         for s in _list(st.get("site")):
             s = _dict(s)
             t = str(s.get("site-type"))
@@ -1234,6 +1242,113 @@ class Validator:
                 continue
             if net.version != 4:
                 self.err(f"{p}: only IPv4 blocks are supported for now")
+
+    def _chk_assign(self, a: dict, part_len: int, has_usage: bool, q: str) -> None:
+        """part/assign: rule (per device / link, length, by, role-offset, lower-side) or on-demand (lengths)."""
+        kind = a.get("kind")
+        if kind is None:
+            self.err(f"{q}: 'kind' is mandatory")
+            return
+        self.chk_enum(kind, {"rule", "on-demand"}, f"{q}.kind")
+        if has_usage:
+            self.err(f"{q}: a part has either 'usage' or 'assign', not both")
+        rule_only = ("per", "length", "by", "role-offset", "lower-side")
+        if kind == "on-demand":
+            for k in rule_only:
+                if k in a:
+                    self.err(f"{q}.{k}: only for kind rule")
+            for j, ln in enumerate(_list(a.get("lengths"))):
+                self.chk_uint(ln, 8, 32, f"{q}.lengths[{j}]")
+                if isinstance(ln, int) and ln < part_len:
+                    self.err(f"{q}.lengths[{j}]: /{ln} is shorter than the part (/{part_len})")
+            return
+        if "lengths" in a:
+            self.err(f"{q}.lengths: only for kind on-demand")
+        per = a.get("per")
+        if per is None:
+            self.err(f"{q}: 'per' is mandatory for kind rule")
+        else:
+            self.chk_enum(per, {"device", "link"}, f"{q}.per")
+        ln = a.get("length")
+        if ln is None:
+            self.err(f"{q}: 'length' is mandatory for kind rule")
+        else:
+            self.chk_uint(ln, 8, 32, f"{q}.length")
+            if isinstance(ln, int) and ln < part_len:
+                self.err(f"{q}.length: /{ln} is shorter than the part (/{part_len})")
+        if per != "device":
+            for k in ("by", "role-offset"):
+                if k in a:
+                    self.err(f"{q}.{k}: only for per device")
+        if per != "link" and "lower-side" in a:
+            self.err(f"{q}.lower-side: only for per link")
+        if "by" in a:
+            self.chk_enum(a["by"], {"name-number"}, f"{q}.by")
+        elif "role-offset" in a:
+            self.err(f"{q}.role-offset: needs 'by'")
+        seen: set[str] = set()
+        size = 2 ** (32 - part_len) // 2 ** (32 - ln) if isinstance(ln, int) and ln >= part_len else None
+        for j, r in enumerate(_list(a.get("role-offset"))):
+            r = _dict(r)
+            if not r.get("role") or r.get("offset") is None:
+                self.err(f"{q}.role-offset[{j}]: 'role' and 'offset' are mandatory")
+                continue
+            if str(r["role"]) in seen:
+                self.err(f"{q}.role-offset[{j}]: duplicate role {r['role']!r}")
+            seen.add(str(r["role"]))
+            self.chk_uint(r["offset"], 0, 4_294_967_295, f"{q}.role-offset[{j}].offset")
+            if size is not None and isinstance(r["offset"], int) and r["offset"] >= size:
+                self.err(f"{q}.role-offset[{j}].offset: {r['offset']} is outside the part ({size} subnets of /{ln})")
+
+    def _chk_allocations(self, ap: dict, st: dict, policy_of: dict[str, str], parts: dict[str, dict[str, dict]]) -> None:
+        """address-plan/allocation: a network prefix, a known site whose policy has the part, an on-demand part,
+        an allowed length, and no overlap with another allocation."""
+        site_type = {str(_dict(x).get("site-id")): str(_dict(x).get("site-type")) for x in _list(st.get("site"))}
+        nets: list[tuple[Any, str]] = []
+        seen: set[str] = set()
+        for i, al in enumerate(_list(ap.get("allocation"))):
+            al = _dict(al)
+            pre = al.get("prefix")
+            q = f"address-plan.allocation[{pre if pre else i}]"
+            if not pre:
+                self.err(f"{q}: missing required key 'prefix'")
+                continue
+            if str(pre) in seen:
+                self.err(f"{q}: duplicate prefix")
+            seen.add(str(pre))
+            try:
+                net = ipaddress.ip_network(str(pre))
+            except ValueError:
+                self.err(f"{q}.prefix: {pre!r} is not a network prefix (host bits must be zero)")
+                continue
+            for other, op in nets:
+                if net.version == other.version and net.overlaps(other):
+                    self.err(f"{q}.prefix: overlaps allocation {op}")
+            nets.append((net, str(pre)))
+            for k in ("site", "part"):
+                if not al.get(k):
+                    self.err(f"{q}: '{k}' is mandatory")
+            sid = str(al.get("site") or "")
+            if not sid or not al.get("part"):
+                continue
+            if sid not in site_type:
+                self.err(f"{q}.site: leafref to unknown site {sid!r}")
+                continue
+            pid = policy_of.get(site_type[sid])
+            if pid is None:
+                self.err(f"{q}.site: site {sid!r} (type {site_type[sid]!r}) has no address policy")
+                continue
+            part = str(al["part"])
+            if part not in parts.get(pid, {}):
+                self.err(f"{q}.part: policy {pid!r} has no part {part!r}")
+                continue
+            a = parts[pid][part]
+            if a.get("kind") != "on-demand":
+                self.err(f"{q}.part: part {part!r} of policy {pid!r} is not on-demand (assign kind on-demand)")
+                continue
+            lengths = [x for x in _list(a.get("lengths")) if isinstance(x, int)]
+            if lengths and net.prefixlen not in lengths:
+                self.err(f"{q}.prefix: /{net.prefixlen} is not one of the lengths of part {part!r} ({', '.join(f'/{x}' for x in lengths)})")
 
     def _validate_security(self, sec: dict) -> None:
         """iida-network-security: zone・address・address-group・service・service-group・policy/rule。"""

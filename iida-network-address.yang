@@ -37,7 +37,10 @@ module iida-network-address {
 
   revision "2026-12-19" {
     description
-      "Usage gateway (stage 2): the default gateway of a part as the n-th
+      "Data centers (stage 3): part assign (rule: one address per device
+       or per link, numbered from the device name; on-demand: allocated
+       by people, listed in address-plan/allocation).
+       Usage gateway (stage 2): the default gateway of a part as the n-th
        address of a role.
        Initial version: address policies with fixed parts and usages
        (stage 1 of configbrain docs/address-policy/design.md).";
@@ -206,6 +209,117 @@ module iida-network-address {
             type string { length "1..256"; }
             description "What the part is for.";
           }
+          container assign {
+            description
+              "How addresses inside the part are given out, when not by a
+               usage: by a rule (loopbacks per device, point-to-point links
+               per link) or on demand (subnets allocated by people and
+               listed in address-plan/allocation).";
+            leaf kind {
+              type enumeration {
+                enum "rule" {
+                  description "One subnet of 'length' per device or per link.";
+                }
+                enum "on-demand" {
+                  description "Subnets allocated by people (address-plan/allocation).";
+                }
+              }
+              mandatory true;
+              description "How the part is given out.";
+            }
+            leaf per {
+              when "../kind = 'rule'";
+              type enumeration {
+                enum "device" {
+                  description "A loopback per device.";
+                }
+                enum "link" {
+                  description "A point-to-point subnet per link between devices.";
+                }
+              }
+              description "What gets one subnet.";
+            }
+            leaf length {
+              when "../kind = 'rule'";
+              type uint8 {
+                range "8..32";
+              }
+              description "Prefix length of each subnet (32 for loopbacks, 31 or 30 for links).";
+            }
+            leaf by {
+              when "../per = 'device'";
+              type enumeration {
+                enum "name-number" {
+                  description
+                    "The number at the end of the device-id (spine01 is 1):
+                     the loopback is the (role offset + number - 1)-th address
+                     of the part.";
+                }
+              }
+              description "How the loopback of a device is numbered.";
+            }
+            list role-offset {
+              when "../by";
+              key "role";
+              description "Where the numbering of each device role starts.";
+              leaf role {
+                type string;
+                description "Device role (physical-layer/device/role).";
+              }
+              leaf offset {
+                type uint32;
+                mandatory true;
+                description "Position in the part of the device numbered 1.";
+              }
+            }
+            leaf-list lower-side {
+              when "../per = 'link'";
+              type string;
+              ordered-by user;
+              description
+                "Device roles in order: on a link the device whose role comes
+                 first takes the lower address (the same role: the smaller
+                 device-id).";
+            }
+            leaf-list lengths {
+              when "../kind = 'on-demand'";
+              type uint8 {
+                range "8..32";
+              }
+              description "Prefix lengths that may be allocated (any if omitted).";
+            }
+          }
+        }
+      }
+
+      list allocation {
+        key "prefix";
+        uses nnm:design-note;
+        description
+          "Subnets allocated by people from on-demand parts (the ledger).
+           Only what people decided is listed; what the policy computes is
+           not.";
+        leaf prefix {
+          type string;
+          description "The allocated subnet (network address and length, e.g. 10.200.0.128/26).";
+        }
+        leaf site {
+          type string;
+          mandatory true;
+          description "Site whose block holds the subnet (sites/site/site-id).";
+        }
+        leaf part {
+          type string;
+          mandatory true;
+          description "On-demand part of the site's policy the subnet comes from.";
+        }
+        leaf owner {
+          type string { length "1..128"; }
+          description "Who or what uses the subnet (a system, a tenant).";
+        }
+        leaf description {
+          type string { length "1..256"; }
+          description "Free text.";
         }
       }
     }
