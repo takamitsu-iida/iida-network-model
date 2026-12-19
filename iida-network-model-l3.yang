@@ -165,17 +165,6 @@ submodule iida-network-model-l3 {
             "The kind of network this interface connects to (FortiGate: role).
              Absent means the device default (undefined on FortiGate).";
         }
-        leaf proxy-arp {
-          type boolean;
-          description
-            "true: the interface answers ARP requests on behalf of hosts
-             reachable through other interfaces (proxy ARP); false: it does
-             not. Overrides management/baseline proxy-arp for this interface.
-             Absent means the baseline value, or the device default when the
-             baseline does not say. The default differs by release (Catalyst
-             IOS XE 26.2.1 and later: disabled; earlier: enabled), so write
-             the intent when the network relies on either behavior.";
-        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description
