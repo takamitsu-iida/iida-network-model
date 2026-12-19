@@ -45,6 +45,7 @@ UNICAST_AF   = {"ipv4-unicast","ipv6-unicast"}
 ISIS_TYPE    = {"level-1","level-2-only","level-1-2"}
 ISIS_NETTYPE = {"broadcast","point-to-point"}
 MGMT_ACCESS = {"ping","ssh","https","http","snmp","telnet"}
+NETWORK_ROLE = {"lan","wan","dmz"}
 SRV6_FORMAT  = {"usid-f3216"}
 OSPF_AREA_T  = {"standard","stub","nssa"}
 REDIST_SRC   = {"connected","static","ospf","bgp","rip"}
@@ -530,6 +531,8 @@ class Validator:
                     self.chk_ip_address(a_, f"{p}.dhcp-server.dns-server[{j}]")
                 if "lease-days" in dsv:
                     self.chk_uint(dsv["lease-days"], 1, 365, f"{p}.dhcp-server.lease-days")
+            if "network-role" in l3if:
+                self.chk_enum(l3if["network-role"], NETWORK_ROLE, f"{p}.network-role")
             mga = _list(l3if.get("management-access"))
             for j, x in enumerate(mga):
                 self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")

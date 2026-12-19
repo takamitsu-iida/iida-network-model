@@ -145,6 +145,16 @@ submodule iida-network-model-l3 {
              are not accepted on this interface. Absent means the device
              default (nothing on FortiGate).";
         }
+        leaf network-role {
+          type enumeration {
+            enum lan { description "Connected to a local network of endpoints."; }
+            enum wan { description "Connected to the Internet or an external network."; }
+            enum dmz { description "Connected to a server zone."; }
+          }
+          description
+            "The kind of network this interface connects to (FortiGate: role).
+             Absent means the device default (undefined on FortiGate).";
+        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description

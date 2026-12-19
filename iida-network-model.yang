@@ -22,7 +22,9 @@ module iida-network-model {
   revision "2026-12-19" {
     description "Add layer3-interface-config/management-access: the management
                  access to the device itself accepted on the interface
-                 (FortiGate allowaccess).";
+                 (FortiGate allowaccess), and network-role: the kind of
+                 network the interface connects to (lan / wan / dmz,
+                 FortiGate role).";
   }
 
   revision "2026-12-15" {
