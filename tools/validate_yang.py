@@ -1415,7 +1415,10 @@ class Validator:
         agrps = self._sec_names(_list(sec.get("address-group")), p, "address-group")
         svcs = self._sec_names(_list(sec.get("service")), p, "service")
         sgrps = self._sec_names(_list(sec.get("service-group")), p, "service-group")
-        for both, what in ((addrs & agrps, "address and address-group"), (svcs & sgrps, "service and service-group")):
+        vips = self._sec_names(_list(sec.get("vip")), p, "vip")
+        pools = self._sec_names(_list(sec.get("ip-pool")), p, "ip-pool")
+        for both, what in ((addrs & agrps, "address and address-group"), (svcs & sgrps, "service and service-group"),
+                           (vips & (addrs | agrps), "vip and address (one namespace)")):
             for n in sorted(both):
                 self.err(f"{p}: {n!r} is both an {what} (a rule could not tell which)")
         in_zone: dict[tuple[str, str], str] = {}
@@ -1486,6 +1489,7 @@ class Validator:
                 m = self.RE_SEC_PORT.match(str(port))
                 if not m or not all(0 < int(x) <= 65535 for x in m.groups() if x) or (m.group(2) and int(m.group(1)) > int(m.group(2))):
                     self.err(f"{sp}.destination-port: {port!r} is not a port (1..65535) or a range (low-high)")
+        self._validate_nat(sec, p)
         a_names, s_names = addrs | agrps, svcs | sgrps
         seen_dev: set[str] = set()
         for pol in _list(sec.get("policy")):
@@ -1523,7 +1527,7 @@ class Validator:
                         elif not any(x.get("name") == z and any(d.get("device-id") == did for d in _list(x.get("device")))
                                      for x in _list(sec.get("zone"))):
                             self.err(f"{rp}.{k}: zone {z!r} has no interface on {did}")
-                for k, names, what in (("source", a_names, "address"), ("destination", a_names, "address"),
+                for k, names, what in (("source", a_names, "address"), ("destination", a_names | vips, "address"),
                                        ("service", s_names, "service")):
                     xs = _list(r.get(k))
                     if not xs:
@@ -1533,9 +1537,67 @@ class Validator:
                             self.err(f"{rp}.{k}: unknown {what} or {what}-group {x!r}")
                     if "any" in xs and len(xs) > 1:
                         self.warn(f"{rp}.{k}: 'any' together with other names (the others mean nothing)")
+                for x in _list(r.get("source")):
+                    if x in vips:
+                        self.err(f"{rp}.source: {x!r} is a vip (a vip is only a destination)")
                 for k in ("log", "nat"):
                     if k in r and not isinstance(r[k], bool):
                         self.err(f"{rp}.{k}: expected a boolean")
+                if "ip-pool" in r:
+                    if r.get("nat") is not True:
+                        self.err(f"{rp}.ip-pool: only with nat: true (when)")
+                    if r["ip-pool"] not in pools:
+                        self.err(f"{rp}.ip-pool: leafref to unknown ip-pool {r['ip-pool']!r}")
+
+    SEC_POOL_TYPE = {"overload", "one-to-one"}
+
+    def _validate_nat(self, sec: dict, p: str) -> None:
+        """security の vip (宛先 NAT・ポートの転送) と ip-pool (送信元 NAT のアドレス)。"""
+        def span(s) -> int | None:
+            m = self.RE_SEC_PORT.match(str(s))
+            if not m or not all(0 < int(x) <= 65535 for x in m.groups() if x) or (m.group(2) and int(m.group(1)) > int(m.group(2))):
+                return None
+            return int(m.group(2) or m.group(1)) - int(m.group(1)) + 1
+        for v in _list(sec.get("vip")):
+            vp = f"{p}.vip[{v.get('name')}]"
+            for k in ("external-ip", "mapped-ip", "external-interface"):
+                if k not in v:
+                    self.err(f"{vp}: missing required key {k!r}")
+                elif k != "external-interface":
+                    self.chk_ip_address(v[k], f"{vp}.{k}")
+                    if ":" in str(v[k]):
+                        self.err(f"{vp}.{k}: IPv4 only (inet:ipv4-address)")
+            pf = v.get("port-forward")
+            if pf is None:
+                continue
+            if not isinstance(pf, dict):
+                self.err(f"{vp}.port-forward: expected a container")
+                continue
+            for k in ("protocol", "external-port", "mapped-port"):
+                if k not in pf:
+                    self.err(f"{vp}.port-forward: missing required key {k!r}")
+            if "protocol" in pf:
+                self.chk_enum(pf["protocol"], {"tcp", "udp"}, f"{vp}.port-forward.protocol")
+            n = {k: span(pf[k]) for k in ("external-port", "mapped-port") if k in pf}
+            for k, s in n.items():
+                if s is None:
+                    self.err(f"{vp}.port-forward.{k}: {pf[k]!r} is not a port (1..65535) or a range (low-high)")
+            if len(n) == 2 and None not in n.values() and n["external-port"] != n["mapped-port"]:
+                self.err(f"{vp}.port-forward: external-port and mapped-port have different numbers of ports")
+        for x in _list(sec.get("ip-pool")):
+            xp = f"{p}.ip-pool[{x.get('name')}]"
+            for k in ("start-ip", "end-ip"):
+                if k not in x:
+                    self.err(f"{xp}: missing required key {k!r}")
+                else:
+                    self.chk_ip_address(x[k], f"{xp}.{k}")
+            if "type" in x:
+                self.chk_enum(x["type"], self.SEC_POOL_TYPE, f"{xp}.type")
+            try:
+                if ipaddress.ip_address(str(x["start-ip"])) > ipaddress.ip_address(str(x["end-ip"])):
+                    self.err(f"{xp}: start-ip is after end-ip")
+            except (KeyError, ValueError):
+                pass
 
     QOS_PROTOCOL = {"ip", "tcp", "udp", "icmp"}
     QOS_PRIORITY = {"strict", "normal"}

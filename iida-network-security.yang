@@ -18,8 +18,14 @@ module iida-network-security {
      objects shared across the network, and an ordered list of rules per
      device. Kept apart from iida-network-acl: an ACL is bound to one
      interface and has no objects; a firewall rule matches zone to zone
-     and refers to objects. A device builds only the objects its rules use.";
+     and refers to objects. A device builds only the objects its rules use.
+     Destination NAT is a virtual IP (vip) named as a rule's destination;
+     source NAT to a pool is a rule's nat with ip-pool.";
 
+  revision "2026-12-19" {
+    description "Add vip (destination NAT, optional port forwarding) and
+                 ip-pool (source NAT addresses), and the rule's ip-pool.";
+  }
   revision "2026-12-18" {
     description "Initial version.";
   }
@@ -169,6 +175,83 @@ module iida-network-security {
         }
       }
 
+      // ── NAT ───────────────────────────────────────────────────────────────
+      list vip {
+        key "name";
+        uses nnm:design-note;
+        description "A virtual IP: traffic to external-ip arriving on
+                     external-interface is sent to mapped-ip (destination
+                     NAT). A rule names the vip as its destination. The
+                     name shares one namespace with address objects.";
+        leaf name {
+          type object-name;
+        }
+        leaf external-ip {
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf mapped-ip {
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf external-interface {
+          type string;
+          mandatory true;
+          description "Interface id (physical-layer/device/interface) of each
+                       device that uses the vip, where the traffic arrives.";
+        }
+        container port-forward {
+          presence "Translate only one protocol and port (or range).";
+          leaf protocol {
+            type enumeration {
+              enum "tcp";
+              enum "udp";
+            }
+            mandatory true;
+          }
+          leaf external-port {
+            type string { pattern '[0-9]{1,5}(-[0-9]{1,5})?'; }
+            mandatory true;
+          }
+          leaf mapped-port {
+            type string { pattern '[0-9]{1,5}(-[0-9]{1,5})?'; }
+            mandatory true;
+            description "Same number of ports as external-port.";
+          }
+        }
+        leaf description {
+          type string;
+        }
+      }
+      list ip-pool {
+        key "name";
+        uses nnm:design-note;
+        description "Addresses that source NAT translates to (a rule with
+                     nat true and ip-pool), instead of the address of the
+                     outgoing interface.";
+        leaf name {
+          type object-name;
+        }
+        leaf start-ip {
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf end-ip {
+          type inet:ipv4-address;
+          mandatory true;
+        }
+        leaf type {
+          type enumeration {
+            enum "overload";     // many to the pool (ports are translated)
+            enum "one-to-one";   // one inside address to one pool address
+          }
+          default "overload";
+        }
+        leaf description {
+          type string;
+        }
+      }
+
       // ── Rules ─────────────────────────────────────────────────────────────
       list policy {
         key "device-id";
@@ -207,7 +290,7 @@ module iida-network-security {
           leaf-list destination {
             type string;
             min-elements 1;
-            description "Names of address objects or groups, or any.";
+            description "Names of address objects or groups, vips, or any.";
           }
           leaf-list service {
             type string;
@@ -237,6 +320,11 @@ module iida-network-security {
             default false;
             description "Translate the source address to the address of the
                          outgoing interface (source NAT in the rule).";
+          }
+          leaf ip-pool {
+            when "../nat = 'true'";
+            type leafref { path "../../../ip-pool/name"; }
+            description "Translate to the addresses of this pool instead.";
           }
           leaf description {
             type string;
