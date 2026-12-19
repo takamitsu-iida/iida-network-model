@@ -1165,6 +1165,19 @@ class Validator:
                                 self.err(f"{q}: {r['from']}..{r['to']} overlaps {a}..{b} ({role})")
                         rs.append((r["from"], r["to"], r["role"]))
                 usages[uid] = rs
+                gw = u.get("gateway")
+                if gw is not None:
+                    q = f"{p}.usage[{uid}].gateway"
+                    gw = _dict(gw)
+                    if gw.get("role") is None:
+                        self.err(f"{q}: 'role' is mandatory")
+                    else:
+                        self.chk_enum(gw["role"], {"network-device", "server"}, f"{q}.role")
+                        n = gw.get("n", 1)
+                        self.chk_uint(n, 1, 4_294_967_295, f"{q}.n")
+                        size = sum(b - a + 1 for a, b, role in rs if role == gw["role"])
+                        if isinstance(n, int) and n > size:
+                            self.err(f"{q}.n: the {gw['role']} ranges hold {size} addresses, so there is no address {n}")
             spans: list[tuple[int, int, str]] = []
             names: set[str] = set()
             for j, pt in enumerate(_list(pol.get("part"))):

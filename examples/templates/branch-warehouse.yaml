@@ -3,9 +3,11 @@
 # 拠点のブロック address_block (/23) を、アドレスポリシー branch-v4 の決まりで使う:
 #   先頭の /24 = オフィスの LAN、2 つ目の /24 = 倉庫の LAN。
 #   それぞれの /24 の中で 1〜31 はネットワーク機器、32〜249 は端末、250〜254 は使わない。
-# 段階 1 では部分網とアドレスを subnet()・host() で書く (ポリシーから引く関数は段階 2)。
-{% set office = subnet(address_block, 24, 0) %}
-{% set warehouse = subnet(address_block, 24, 1) %}
+# 部分網とアドレスはポリシーから引く (configbrain の address_policy.template_funcs):
+#   part_net(部分)・gateway_addr(部分) (usage の gateway)・addr_in(部分, 役割, n)・dhcp_excluded(部分)
+# 型紙は切り方の位置 (何番目の /24 か・.1 か) を持たないので、ポリシーを変えても型紙は直さなくてよい。
+{% set office = part_net('office') %}
+{% set warehouse = part_net('warehouse') %}
 {% set wan = subnet(wan_pool, 30, index) %}
 physical-layer:
   device:
@@ -40,10 +42,10 @@ layer3-layer:
   layer3-interface-config:
     - device-id: "{{ site_lc }}-sw-01"
       interface-id: "Vlan10"
-      addresses: [{ip-address: "{{ host(office, 1) }}", prefix-length: 24, associated-subnet-id: "{{ site_lc }}-office"}]
+      addresses: [{ip-address: "{{ gateway('office') }}", prefix-length: {{ prefixlen(office) }}, associated-subnet-id: "{{ site_lc }}-office"}]
     - device-id: "{{ site_lc }}-sw-01"
       interface-id: "Vlan20"
-      addresses: [{ip-address: "{{ host(warehouse, 1) }}", prefix-length: 24, associated-subnet-id: "{{ site_lc }}-warehouse"}]
+      addresses: [{ip-address: "{{ gateway('warehouse') }}", prefix-length: {{ prefixlen(warehouse) }}, associated-subnet-id: "{{ site_lc }}-warehouse"}]
     - device-id: "{{ site_lc }}-sw-01"
       interface-id: "GigabitEthernet1/0/1"
       addresses: [{ip-address: "{{ host(wan, 2) }}", prefix-length: 30, associated-subnet-id: "{{ site_lc }}-wan"}]

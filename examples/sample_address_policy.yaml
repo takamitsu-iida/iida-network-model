@@ -1,8 +1,9 @@
-# アドレスポリシーの見本 (configbrain の docs/address-policy/design.md の段階 1)
+# アドレスポリシーの見本 (configbrain の docs/address-policy/design.md の段階 1・2)
 #
 # 数百拠点の企業網で使った決まり: 拠点ごとに /23 を割り当て、先頭の /24 をオフィス、2 つ目の /24 を倉庫に使う。
 # それぞれの /24 の中で 1〜31 はネットワーク機器、32〜249 は端末、250〜254 は使わない。WAN へは /23 を 1 つに束ねて広告する。
-# 拠点のブロックは拠点の値 address-block。S001・S002 は型紙から作り、S003 は機器を手で書いた拠点。
+# 拠点のブロックは拠点の値 address-block。S001・S002 は型紙から作り (部分網とゲートウェイはポリシーから引く)、
+# S003 は機器を手で書いた拠点。
 # S003 の管理用のアドレスは倉庫の端末の範囲にあり、design-note の P:branch-v4 で意図した例外として通す。
 #   ./cb model check yang/examples/sample_address_policy.yaml
 
@@ -21,6 +22,7 @@ network-model:
               - {role: network-device, from: 1, to: 31, description: L3 スイッチ・アクセススイッチ・無線 AP のコントローラなど}
               - {role: client, from: 32, to: 249, description: DHCP で端末に払い出す}
               - {role: reserved, from: 250, to: 254, description: 使わない (将来の用途のために空けておく)}
+            gateway: {role: network-device, n: 1}      # 部分の .1 を既定のゲートウェイにする
         part:
           - {name: office, length: 24, position: 0, usage: lan-standard, description: オフィスの LAN}
           - {name: warehouse, length: 24, position: 1, usage: lan-standard, description: 倉庫の LAN}

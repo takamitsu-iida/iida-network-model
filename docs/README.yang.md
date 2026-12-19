@@ -648,6 +648,7 @@ layer2-layer:
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
 | 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
+| 2026-12-19   | `iida-network-address` の usage に `gateway` (部分の既定のゲートウェイ = 役割の範囲の n 番目)。検証ツールに n が範囲の数を超えないことの照合 |
 | 2026-12-19   | 独立モジュール `iida-network-address` (`address-plan/policy`: 拠点の型ごとのブロックの長さ・決まった切り方 `part`・用途の範囲 `usage`)。検証ツールに部分の重なり・ブロックへの収まり・範囲の重なりと部分への収まり・型ごとに 1 つ・拠点の `address-block` の書き方の照合 (`_validate_address_plan`)。例 `examples/sample_address_policy.yaml` (型紙 `templates/branch-warehouse.yaml`) |
 | 2026-12-19   | `iida-network-evpn` に段階 2 (対称 IRB): `anycast-gateway-mac`、`l3vni` (vrf・vni・コアの vlan-id)、`l2vni` の `vrf`・`gateway` (IPv4)。検証ツールに L3 VNI・ゲートウェイの照合。例 `examples/sample_evpn_irb.yaml` |
 | 2026-12-13   | サブモジュール `iida-network-model-sites` (`sites`: 地域 `region`・拠点の型 `site-type`・拠点 `site`・WAN の回線 `circuit`) を追加。機器の `location` に `floor`・`floor-level` を足し、`room` を階の中の部屋にし、`site-id` を `sites/site` への leafref (`require-instance false`) にした。構成図と一覧のためのもので、コンフィグの生成には使わない |

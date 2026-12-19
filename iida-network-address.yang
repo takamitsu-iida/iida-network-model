@@ -37,7 +37,9 @@ module iida-network-address {
 
   revision "2026-12-19" {
     description
-      "Initial version: address policies with fixed parts and usages
+      "Usage gateway (stage 2): the default gateway of a part as the n-th
+       address of a role.
+       Initial version: address policies with fixed parts and usages
        (stage 1 of configbrain docs/address-policy/design.md).";
   }
 
@@ -145,6 +147,27 @@ module iida-network-address {
             leaf description {
               type string { length "1..256"; }
               description "Why the range is set aside this way.";
+            }
+          }
+          container gateway {
+            description
+              "The default gateway of a part that uses this usage: the n-th
+               address of the role (counted over its ranges in order). A
+               device of the site must have it (an interface address or a
+               first-hop-redundancy virtual address).";
+            leaf role {
+              type enumeration {
+                enum "network-device";
+                enum "server";
+              }
+              description "Role whose range holds the gateway.";
+            }
+            leaf n {
+              type uint32 {
+                range "1..max";
+              }
+              default "1";
+              description "Which address of the role (1 is the first).";
             }
           }
         }
