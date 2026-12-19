@@ -3,8 +3,7 @@
 # configbrain2 の入力の例 (台帳 fgt-fortios74: FortiGate-VM / FortiOS 7.4.14)。CML のラボ「configbrain fortigate」の
 # fgt01 と同じ口。期限の無い試用ライセンスはインタフェース・ポリシー・経路がそれぞれ 3 つまでなので、規則は 3 つ、静的経路は 1 つ。
 #
-#   port1  WAN  CML の NAT (外部コネクタ) につなぎ、DHCP でアドレスを受ける (ライセンスの確認に要る)。
-#               アドレスを設計書に書かないので、インタフェースの行は作らない (ゾーンには入れる)
+#   port1  WAN  CML の NAT (外部コネクタ) につなぎ、DHCP でアドレスを受ける (ライセンスの確認に要る。dhcp-client)
 #   port2  LAN  10.99.2.1/24
 #   port3  DMZ  10.99.3.1/24 (公開するサーバ 10.99.3.10)
 #
@@ -21,17 +20,19 @@ network-model:
         os-version: "7.4.14"
         role: border
         interface:
-          - {interface-id: port1, description: WAN, port-type: ethernet}
+          - {interface-id: port1, port-type: ethernet}     # WAN (DHCP で受け取る口の説明は未対応なので書かない)
           - {interface-id: port2, description: LAN, port-type: ethernet}
           - {interface-id: port3, description: DMZ, port-type: ethernet}
 
   layer2-layer:
     layer2-interface-config:
+      - {device-id: fgt01, interface-id: port1, l2-mode: layer3}
       - {device-id: fgt01, interface-id: port2, l2-mode: layer3}
       - {device-id: fgt01, interface-id: port3, l2-mode: layer3}
 
   layer3-layer:
     layer3-interface-config:
+      - {device-id: fgt01, interface-id: port1, dhcp-client: true}
       - device-id: fgt01
         interface-id: port2
         addresses: [{ip-address: 10.99.2.1, prefix-length: 24}]

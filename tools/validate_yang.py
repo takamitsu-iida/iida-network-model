@@ -531,6 +531,10 @@ class Validator:
                     self.chk_ip_address(a_, f"{p}.dhcp-server.dns-server[{j}]")
                 if "lease-days" in dsv:
                     self.chk_uint(dsv["lease-days"], 1, 365, f"{p}.dhcp-server.lease-days")
+            if l3if.get("dhcp-client") not in (None, True, False):
+                self.err(f"{p}.dhcp-client: must be boolean")
+            elif l3if.get("dhcp-client") and any(":" not in str(_dict(a).get("ip-address", "")) for a in _list(l3if.get("addresses"))):
+                self.err(f"{p}.dhcp-client: an IPv4 address in addresses and dhcp-client: true cannot be used together")
             if "network-role" in l3if:
                 self.chk_enum(l3if["network-role"], NETWORK_ROLE, f"{p}.network-role")
             mga = _list(l3if.get("management-access"))

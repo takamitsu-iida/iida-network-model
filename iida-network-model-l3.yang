@@ -130,6 +130,16 @@ submodule iida-network-model-l3 {
             "DHCP server addresses to which DHCP requests received on this
              interface are relayed (DHCP relay / IP helper address).";
         }
+        leaf dhcp-client {
+          type boolean;
+          default "false";
+          description
+            "The interface gets its IPv4 address by DHCP (DHCP client), for
+             example the Internet uplink of a firewall. Do not also list an
+             IPv4 address in addresses. The interface description is not
+             supported for such an interface (configbrain warns and does
+             not configure it).";
+        }
         leaf-list management-access {
           type enumeration {
             enum ping;

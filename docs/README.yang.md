@@ -62,6 +62,7 @@ network-model
 │   ├── layer3-interface-config[]  # インタフェースの IP アドレス設定
 │   │   ├── addresses[]            # 複数アドレス対応 (IPv4/IPv6)
 │   │   ├── dhcp-relay-address*    # DHCP リレー先 (IP helper address)
+│   │   ├── dhcp-client?           # IPv4 アドレスを DHCP で受け取る (ファイアウォールのインターネットの上り口など。addresses の IPv4 とは一緒に書かない。このインタフェースの description は未対応で、組み立てが WARN を出して設定しない)
 │   │   ├── management-access*     # このインタフェースで受ける機器への管理のアクセス (ping・ssh・https ほか。FortiGate の allowaccess)
 │   │   └── network-role           # つなぐ網の種類 lan / wan / dmz (FortiGate の role)
 │   ├── host-config[]              # ホスト向け L3 設定
@@ -251,6 +252,7 @@ module: iida-network-model
      |  |  +--rw vrf?                  -> ../../vrf/name
      |  |  +--rw ip-routing-enabled?   boolean
      |  |  +--rw dhcp-relay-address*   inet:ip-address
+     |  |  +--rw dhcp-client?          boolean
      |  |  +--rw management-access*    enumeration
      |  |  +--rw network-role?         enumeration
      |  |  +--rw routing
@@ -644,6 +646,7 @@ layer2-layer:
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
+| 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
 | 2026-12-19   | `iida-network-evpn` に段階 2 (対称 IRB): `anycast-gateway-mac`、`l3vni` (vrf・vni・コアの vlan-id)、`l2vni` の `vrf`・`gateway` (IPv4)。検証ツールに L3 VNI・ゲートウェイの照合。例 `examples/sample_evpn_irb.yaml` |
 | 2026-12-13   | サブモジュール `iida-network-model-sites` (`sites`: 地域 `region`・拠点の型 `site-type`・拠点 `site`・WAN の回線 `circuit`) を追加。機器の `location` に `floor`・`floor-level` を足し、`room` を階の中の部屋にし、`site-id` を `sites/site` への leafref (`require-instance false`) にした。構成図と一覧のためのもので、コンフィグの生成には使わない |
 | 2026-12-12   | サブモジュール `iida-network-model-notes` (`design-note`: なぜこうしているかの記録。`intent`・`decided-by`・`decided-on`・`change-id`・`reference`) を追加し、ネットワーク全体と主な要素 (機器・インタフェース・接続・VLAN・L2 / L3 のインタフェースの設定・リンクアグリゲーション・サブネット・VRF・静的経路・FHRP・ルートポリシー・ルーティングのプロセス・BGP のピアグループとネイバー・OSPF のエリア・BGP のセッション・管理・サービス) と、独立モジュール (acl・qos・nat・srv6) の要素に置けるようにした。コンフィグの生成には使わない |
