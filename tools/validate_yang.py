@@ -1125,6 +1125,7 @@ class Validator:
         policy_of: dict[str, str] = {}
         block_len: dict[str, int] = {}
         parts_of_policy: dict[str, dict[str, dict]] = {}   # policy-id → part name → assign
+        version_of: dict[str, int] = {}
         seen: set[str] = set()
         for i, pol in enumerate(_list(ap.get("policy"))):
             if not isinstance(pol, dict):
@@ -1142,6 +1143,7 @@ class Validator:
             seen.add(pid)
             if "version" in pol:
                 self.chk_uint(pol["version"], 1, 4_294_967_295, f"{p}.version")
+            version_of[str(pid)] = pol.get("version") if isinstance(pol.get("version"), int) else 1
             if "advertise" in pol:
                 self.chk_enum(pol["advertise"], {"block"}, f"{p}.advertise")
             bl = pol.get("block-length")
@@ -1255,6 +1257,13 @@ class Validator:
             s = _dict(s)
             t = str(s.get("site-type"))
             blk = next((x.get("value") for x in _list(s.get("parameter")) if _dict(x).get("name") == "address-block"), None)
+            ver = next((x.get("value") for x in _list(s.get("parameter")) if _dict(x).get("name") == "address-policy-version"), None)
+            if ver is not None:      # 古い版のまま残す拠点 (configbrain の docs/address-policy/design.md 9 章)
+                vp = f"sites.site[{s.get('site-id')}].parameter[address-policy-version]"
+                if t not in policy_of:
+                    self.err(f"{vp}: site type {t!r} has no address policy")
+                elif not str(ver).isdigit() or not 1 <= int(ver) <= version_of.get(policy_of[t], 1):
+                    self.err(f"{vp}: {ver!r} is not a version of policy {policy_of[t]!r} (1..{version_of.get(policy_of[t], 1)})")
             if blk is None or t not in policy_of:
                 continue
             p = f"sites.site[{s.get('site-id')}].parameter[address-block]"

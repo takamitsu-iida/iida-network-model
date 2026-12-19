@@ -37,7 +37,9 @@ module iida-network-address {
 
   revision "2026-12-19" {
     description
-      "Advertisement exceptions (stage 4): prefixes longer than the block
+      "Policy versions (stage 5): the site parameter
+       'address-policy-version' keeps a site on an older version.
+       Advertisement exceptions (stage 4): prefixes longer than the block
        advertised on chosen WAN circuits, with the reason.
        Data centers (stage 3): part assign (rule: one address per device
        or per link, numbered from the device name; on-demand: allocated
@@ -72,7 +74,11 @@ module iida-network-address {
             range "1..max";
           }
           default "1";
-          description "Version of the policy. Raise it when the rules change.";
+          description
+            "Version of the policy. Raise it when the rules change. A site
+             left on an older version has the site parameter
+             'address-policy-version' with that version: it is listed as
+             left on the old version and not checked against the rules.";
         }
         leaf description {
           type string { length "1..1024"; }
