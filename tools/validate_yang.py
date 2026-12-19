@@ -78,7 +78,7 @@ DESIGN_NOTE_PARENTS = {
     "",
     "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
     "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
-    "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/device",
+    "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/mst", "layer2-layer/spanning-tree/device",
     "layer2-layer/vtp", "layer2-layer/vtp/device",
     "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
     "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
@@ -172,6 +172,63 @@ class Validator:
             return
         if not (lo <= val <= hi):
             self.err(f"{path}: value {val} out of range [{lo}..{hi}]")
+
+    def chk_mst(self, stp: dict) -> set:
+        """spanning-tree/mst: the MST region. Written only when some switch runs mode mst; a VLAN is mapped
+        to one instance only. Returns the instance ids."""
+        mst = stp.get("mst")
+        if mst is None:
+            return set()
+        p = "layer2-layer.spanning-tree.mst"
+        if not isinstance(mst, dict):
+            self.err(f"{p}: must be a mapping")
+            return set()
+        if stp.get("mode") != "mst" and not any(x.get("mode") == "mst" for x in _list(stp.get("device"))):
+            self.err(f"{p}: no switch runs mode mst (spanning-tree.mode or device[].mode)")
+        name = mst.get("region-name")
+        if name is None:
+            self.err(f"{p}: 'region-name' is mandatory")
+        elif not isinstance(name, str) or not 1 <= len(name) <= 32:
+            self.err(f"{p}.region-name: expected a string of 1..32 characters, got {name!r}")
+        if mst.get("revision") is None:
+            self.err(f"{p}: 'revision' is mandatory")
+        else:
+            self.chk_uint(mst["revision"], 0, 65535, f"{p}.revision")
+        ids: set = set()
+        owner: dict[int, Any] = {}
+        insts = _list(mst.get("instance"))
+        if not insts:
+            self.err(f"{p}.instance: at least one instance is required")
+        for i, x in enumerate(insts):
+            iid = x.get("id")
+            q = f"{p}.instance[{iid if iid is not None else i}]"
+            if iid is None:
+                self.err(f"{q}: missing key 'id'")
+                continue
+            self.chk_uint(iid, 1, 4094, f"{q}.id")
+            if iid in ids:
+                self.err(f"{q}: duplicate id")
+            ids.add(iid)
+            vl = x.get("vlans")
+            if vl is None:
+                self.err(f"{q}: 'vlans' is mandatory")
+                continue
+            vl = str(vl)
+            if not VLAN_LIST.match(vl):
+                self.chk_pattern(vl, VLAN_LIST, f"{q}.vlans")
+                continue
+            for part in vl.split(","):
+                a, _, b = part.partition("-")
+                lo, hi = int(a), int(b or a)
+                if not (1 <= lo <= hi <= 4094):
+                    self.err(f"{q}.vlans: {part!r} is not a VLAN range in 1..4094")
+                    continue
+                for v in range(lo, hi + 1):
+                    if v in owner and owner[v] != iid:
+                        self.err(f"{q}.vlans: VLAN {v} is already mapped to instance {owner[v]} (a VLAN belongs to one instance)")
+                        break
+                    owner[v] = iid
+        return ids
 
     # ── leafref helpers ────────────────────────────────────────────────────────
 
@@ -377,6 +434,7 @@ class Validator:
                 self.chk_enum(stp["mode"], STP_MODE, "layer2-layer.spanning-tree.mode")
             if "bpdu-guard" in stp and not isinstance(stp["bpdu-guard"], bool):
                 self.err("layer2-layer.spanning-tree.bpdu-guard: expected boolean")
+            mst_ids = self.chk_mst(stp)
             seen_stp = set()
             for i, x in enumerate(_list(stp.get("device"))):
                 did = x.get("device-id")
@@ -407,8 +465,30 @@ class Validator:
                         self.err(f"{q}: 'priority' is mandatory")
                     else:
                         self.chk_uint(vp["priority"], 0, 61440, f"{q}.priority")
-                if not any(k in x for k in ("mode", "bpdu-guard", "vlan-priority")):
-                    self.warn(f"{p}: nothing is set (mode, bpdu-guard or vlan-priority)")
+                seen_mp: set = set()
+                for j, mp in enumerate(_list(x.get("mst-priority"))):
+                    q = f"{p}.mst-priority[{j}]"
+                    if mp.get("instance") is None:
+                        self.err(f"{q}: missing key 'instance'")
+                        continue
+                    self.chk_uint(mp["instance"], 0, 4094, f"{q}.instance")
+                    if mp["instance"] in seen_mp:
+                        self.err(f"{q}: duplicate instance {mp['instance']!r}")
+                    seen_mp.add(mp["instance"])
+                    if isinstance(mp["instance"], int) and mp["instance"] and mp["instance"] not in mst_ids:
+                        self.err(f"{q}.instance: instance {mp['instance']} is not in layer2-layer.spanning-tree.mst.instance "
+                                 "(0 = the IST, or an instance of the region)")
+                    if mp.get("priority") is None:
+                        self.err(f"{q}: 'priority' is mandatory")
+                    else:
+                        self.chk_uint(mp["priority"], 0, 61440, f"{q}.priority")
+                        if isinstance(mp["priority"], int) and mp["priority"] % 4096:
+                            self.err(f"{q}.priority: {mp['priority']} is not a multiple of 4096")
+                if x.get("mst-priority") and (x.get("mode") or stp.get("mode")) != "mst":
+                    self.err(f"{p}.mst-priority: the switch does not run mode mst "
+                             f"(mode {x.get('mode') or stp.get('mode') or 'not written'})")
+                if not any(k in x for k in ("mode", "bpdu-guard", "vlan-priority", "mst-priority")):
+                    self.warn(f"{p}: nothing is set (mode, bpdu-guard, vlan-priority or mst-priority)")
 
         vtp = l2.get("vtp")
         if vtp is not None and not isinstance(vtp, dict):

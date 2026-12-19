@@ -20,7 +20,11 @@ module iida-network-model {
      iida-network-srv6.";
 
   revision "2026-12-19" {
-    description "Add layer3-interface-config/management-access: the management
+    description "Add layer2-layer/spanning-tree/mst: the MST region (region
+                 name, revision and the VLAN-to-instance map), and
+                 spanning-tree/device/mst-priority: the bridge priority of a
+                 switch per MST instance (instance 0 = the IST).
+                 Add layer3-interface-config/management-access: the management
                  access to the device itself accepted on the interface
                  (FortiGate allowaccess), and network-role: the kind of
                  network the interface connects to (lan / wan / dmz,

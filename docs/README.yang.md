@@ -54,7 +54,8 @@ network-model
 │       ├── member-interface[]
 │       └── mlag                   # MLAG/vPC ピア設定
 │   ├── spanning-tree              # モード・BPDU ガード (全体と device[] ごと)
-│   │   └── device[]               # mode・bpdu-guard の上書き、vlan-priority[] (ルートにするプライオリティ)
+│   │   ├── mst                    # MST のリージョン (region-name・revision・instance[] の id と vlans)
+│   │   └── device[]               # mode・bpdu-guard の上書き、vlan-priority[] / mst-priority[] (ルートにするプライオリティ)
 │   └── vtp                        # VTP のモード transparent/off (全体と device[] ごと。Cisco)
 │
 ├── layer3-layer
@@ -559,7 +560,7 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 ### `layer2-layer/spanning-tree` と `layer2-layer/vtp`
 
-スパニングツリーは、全体の `mode` (rapid-pvst / pvst / mst) と `bpdu-guard` (PortFast のポートで既定で BPDU ガード) を書き、`device[]` で機器ごとに上書きします。`device[].vlan-priority[]` (`vlans` は `10,20-30` の形、`priority` は 0〜61440 の 4096 の倍数) は、その機器を VLAN のルート (か予備) にするプライオリティで、VLAN ごとに動くモード (rapid-pvst / pvst) のときに使います。`vtp` は Cisco の VLAN Trunking Protocol のモードで、VTP に参加させないときに transparent か off を書きます。どれも書かなければ機種の既定のままです。
+スパニングツリーは、全体の `mode` (rapid-pvst / pvst / mst) と `bpdu-guard` (PortFast のポートで既定で BPDU ガード) を書き、`device[]` で機器ごとに上書きします。`device[].vlan-priority[]` (`vlans` は `10,20-30` の形、`priority` は 0〜61440 の 4096 の倍数) は、その機器を VLAN のルート (か予備) にするプライオリティで、VLAN ごとに動くモード (rapid-pvst / pvst) のときに使います。mode が mst のときは、`mst` にリージョン (`region-name` は 32 文字まで・`revision`・`instance[]` の `id` (1〜4094) と `vlans`) をネットワークに 1 つだけ書き (同じリージョンの機器は名前・リビジョン・VLAN とインスタンスの対応がすべて同じでなければならない)、`device[].mst-priority[]` (`instance` は 0 (IST) か `mst/instance` の id、`priority` は 4096 の倍数) で機器をインスタンスのルートにします。インスタンスに割り当てない VLAN はインスタンス 0 (IST) に入ります。`vtp` は Cisco の VLAN Trunking Protocol のモードで、VTP に参加させないときに transparent か off を書きます。どれも書かなければ機種の既定のままです。
 
 ### `layer3-layer/first-hop-redundancy`
 

@@ -215,6 +215,50 @@ submodule iida-network-model-l2 {
              switch: a port that receives a BPDU is error-disabled. Not written =
              the platform default (off).";
         }
+        container mst {
+          uses design-note;
+          description
+            "The MST region (mode mst). Every switch that runs MST gets this one
+             region: switches are in the same region only when the name, the
+             revision and the VLAN-to-instance map are all the same, so the
+             region is written once for the network. VLANs not mapped to an
+             instance stay in instance 0 (the IST). Written only when some
+             switch runs mode mst.";
+          leaf region-name {
+            type string {
+              length "1..32";
+            }
+            mandatory true;
+            description "Region name (case-sensitive).";
+          }
+          leaf revision {
+            type uint16;
+            mandatory true;
+            description "Configuration revision number (0..65535).";
+          }
+          list instance {
+            key "id";
+            min-elements 1;
+            description "An MST instance and the VLANs mapped to it.";
+            leaf id {
+              type uint16 {
+                range "1..4094";
+              }
+              description
+                "Instance number. Instance 0 is the IST and holds every VLAN that is
+                 not mapped, so it is not written here.";
+            }
+            leaf vlans {
+              type string {
+                pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*';
+              }
+              mandatory true;
+              description
+                "VLANs mapped to the instance, comma-separated, ranges allowed. A
+                 VLAN belongs to one instance only.";
+            }
+          }
+        }
         list device {
           key "device-id";
           uses design-note;
@@ -245,6 +289,26 @@ submodule iida-network-model-l2 {
                 pattern '[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*';
               }
               description "VLANs, comma-separated, ranges allowed (e.g. \"10,20-30\").";
+            }
+            leaf priority {
+              type uint16 {
+                range "0..61440";
+              }
+              mandatory true;
+              description "Bridge priority, a multiple of 4096 (default 32768).";
+            }
+          }
+          list mst-priority {
+            key "instance";
+            description
+              "Bridge priority of this switch for an MST instance (mode mst). The
+               lowest priority becomes the root of the instance; instance 0 is the
+               IST (the root of the whole region).";
+            leaf instance {
+              type uint16 {
+                range "0..4094";
+              }
+              description "Instance number: 0 (IST) or an id in ../../../mst/instance.";
             }
             leaf priority {
               type uint16 {

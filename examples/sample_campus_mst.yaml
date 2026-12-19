@@ -1,0 +1,336 @@
+# キャンパス LAN の例 (MST) — sample_campus_cisco.yaml と同じ 3 台を、スパニングツリーの MST で動かす
+#
+# sample_campus_cisco.yaml との違いは layer2-layer/spanning-tree だけ:
+#   - mode: mst と、ネットワークに 1 つの MST のリージョン (mst: 名前・リビジョン・インスタンスと VLAN の対応)。
+#     同じリージョンの機器は、名前・リビジョン・対応がすべて同じでなければならないので、リージョンは全体に 1 回だけ書く。
+#     インスタンスに割り当てない VLAN (99・999 ほか) はインスタンス 0 (IST) に入る。
+#   - device[].mst-priority で、core-sw01 を IST とインスタンス 1・2 のルートにし、floor1-sw01 をインスタンス 2 の予備にする。
+#
+# ポートチャネルの L2 設定は、lag-id と同じ名前のインタフェース (Port-channel1) を device/interface に置き、
+# layer2-interface-config で設定する。メンバーポートには L2 設定を書かない (ポートチャネルの設定を使う)。
+# SVI は Vlan<番号> のインタフェースを device/interface に置き、layer3-interface-config でアドレスを設定する。
+#
+# design-note (iida-network-model-notes) は「なぜこうしているか」の記録で、コンフィグには入らない。
+# この例の意図・決めた人・日付は架空のもの (書き方の見本)。
+
+network-model:
+  design-note:
+    intent: |
+      本社 A 棟のキャンパス LAN。コア 1 台に各フロアのスイッチを L2 で集約し、ルーティングはコアだけで行う
+      (フロアスイッチは L2 のみ)。インターネットと拠点間は WAN ルータ経由で、コアは既定経路を WAN ルータへ向ける。
+    decided-by: "情報システム部 ネットワーク担当"
+    decided-on: "2026-04-01"
+    reference: ["本社 LAN 更改 基本設計書 第 1.2 版"]
+  physical-layer:
+    device:
+      - device-id: "wan-rtr01"
+        device-name: "WAN Router"
+        device-type: router
+        vendor: Cisco
+        model: "C8300-1N1S-6T"
+        os-version: "17.15.3"
+        role: border
+        zone: wan-edge
+        interface:
+          - interface-id: "GigabitEthernet0/0/0"
+            description: "to core-sw01 Gi1/0/1"
+            ip-address: "10.255.0.1/30"
+
+      - device-id: "core-sw01"
+        device-name: "Core Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-48P"
+        os-version: "26.1"
+        role: core
+        zone: core
+        location: {site-id: "HQ", building: "A", room: "3F-MDF", rack-id: "Rack-A01", rack-unit: 40}
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "to wan-rtr01 Gi0/0/0"
+            port-type: ethernet-copper
+            ip-address: "10.255.0.2/30"
+          - interface-id: "GigabitEthernet1/0/48"
+            description: "to floor2-sw01 Gi1/1/4"
+            port-type: ethernet-copper
+          - interface-id: "TenGigabitEthernet1/1/1"
+            description: "to floor1-sw01 Te1/1/1"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "TenGigabitEthernet1/1/2"
+            description: "to floor1-sw01 Te1/1/2"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "Port-channel1"
+            description: "to floor1-sw01 Po1"
+            port-type: other
+          - interface-id: "Vlan10"
+            description: "OFFICE-GW"
+            port-type: other
+          - interface-id: "Vlan20"
+            description: "VOICE-GW"
+            port-type: other
+          - interface-id: "Vlan99"
+            description: "MGMT-GW"
+            port-type: other
+          - interface-id: "Vlan120"
+            description: "GUEST-GW"
+            port-type: other
+
+      - device-id: "floor1-sw01"
+        device-name: "1F Access Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-48P"
+        os-version: "17.15.3"
+        role: access
+        zone: floor1
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "SEAT-1F-001"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/2"
+            description: "SEAT-1F-002"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/10"
+            description: "MEETING-1F-A"
+            port-type: ethernet-copper
+          - interface-id: "TenGigabitEthernet1/1/1"
+            description: "to core-sw01 Te1/1/1"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "TenGigabitEthernet1/1/2"
+            description: "to core-sw01 Te1/1/2"
+            port-type: ethernet-fiber
+            port-speed-gbps: 10
+          - interface-id: "Port-channel1"
+            description: "to core-sw01 Po1"
+            port-type: other
+          - interface-id: "Vlan99"
+            description: "MGMT"
+            port-type: other
+
+      - device-id: "floor2-sw01"
+        device-name: "2F Access Switch"
+        device-type: switch
+        vendor: Cisco
+        model: "C9200L-48P-4G"
+        os-version: "26.1"
+        role: access
+        zone: floor2
+        interface:
+          - interface-id: "GigabitEthernet1/0/1"
+            description: "SEAT-2F-001"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/0/2"
+            description: "SEAT-2F-002"
+            port-type: ethernet-copper
+          - interface-id: "GigabitEthernet1/1/4"
+            description: "to core-sw01 Gi1/0/48"
+            port-type: ethernet-fiber
+          - interface-id: "Vlan99"
+            description: "MGMT"
+            port-type: other
+
+      - device-id: "dhcp-srv01"
+        device-name: "DHCP Server"
+        device-type: server
+        zone: dc
+        interface:
+          - interface-id: "eth0"
+            ip-address: "10.0.0.10/24"
+
+    physical-connection:
+      - connection-id: "core-sw01__wan-rtr01"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "GigabitEthernet1/0/1"}
+          - {device-id: "wan-rtr01", interface-id: "GigabitEthernet0/0/0"}
+        cable-type: Cat6
+      - connection-id: "core-sw01__floor1-sw01__1"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "TenGigabitEthernet1/1/1", lag-ref: "Port-channel1"}
+          - {device-id: "floor1-sw01", interface-id: "TenGigabitEthernet1/1/1", lag-ref: "Port-channel1"}
+        cable-type: OM4
+      - connection-id: "core-sw01__floor1-sw01__2"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "TenGigabitEthernet1/1/2", lag-ref: "Port-channel1"}
+          - {device-id: "floor1-sw01", interface-id: "TenGigabitEthernet1/1/2", lag-ref: "Port-channel1"}
+        cable-type: OM4
+      - connection-id: "core-sw01__floor2-sw01"
+        endpoint:
+          - {device-id: "core-sw01", interface-id: "GigabitEthernet1/0/48"}
+          - {device-id: "floor2-sw01", interface-id: "GigabitEthernet1/1/4"}
+        cable-type: OM4
+
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: "OFFICE"}
+      - vlan-id: 20
+        name: "VOICE"
+        design-note:
+          intent: "IP 電話をデータと別の VLAN に分ける。電話の通話品質の優先制御と、電話機の DHCP のオプションを分けるため。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
+      - {vlan-id: 99, name: "MGMT"}
+      - vlan-id: 120
+        name: "GUEST"
+        design-note:
+          intent: "来客用。社内のサーバーへは届かないようにする前提 (WAN ルータ側のフィルタで制御。このモデルの範囲外)。"
+          decided-by: "情報セキュリティ委員会"
+          decided-on: "2026-04-15"
+      - vlan-id: 999
+        name: "NATIVE-UNUSED"
+        design-note:
+          intent: "トランクのネイティブ VLAN を、どこでも使わない VLAN にする (VLAN ホッピング対策)。この VLAN にポートを割り当てない。"
+          reference: ["社内ネットワーク セキュリティ基準 4.3"]
+
+    layer2-interface-config:
+      # core-sw01
+      - device-id: "core-sw01"
+        interface-id: "Port-channel1"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/48"
+        l2-mode: trunk
+        design-note:
+          intent: "floor2-sw01 (C9200L) へのアップリンクは 1 本。フロア 2 は席数が少なく、障害時はフロア単位の停止を許容すると決めた (ポートチャネルにしない)。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: layer3
+      # floor1-sw01
+      - device-id: "floor1-sw01"
+        interface-id: "Port-channel1"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/2"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor1-sw01"
+        interface-id: "GigabitEthernet1/0/10"
+        l2-mode: access
+        access-vlan: 120
+      # floor2-sw01
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/1/4"
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 10}, {vlan-id: 20}, {vlan-id: 99}, {vlan-id: 120}]
+        native-vlan: 999
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+      - device-id: "floor2-sw01"
+        interface-id: "GigabitEthernet1/0/2"
+        l2-mode: access
+        access-vlan: 10
+        voice-vlan: 20
+
+    spanning-tree:
+      mode: mst
+      mst:
+        region-name: "HQ-A"
+        revision: 1
+        instance:
+          - {id: 1, vlans: "10,120"}
+          - {id: 2, vlans: "20"}
+      design-note:
+        intent: "データ (VLAN 10・120) と音声 (VLAN 20) でインスタンスを分け、どちらもコアをルートにする。フロアスイッチ 1 は音声の予備のルート。"
+        decided-by: "情報システム部 ネットワーク担当"
+        decided-on: "2026-04-01"
+      device:
+        - device-id: "core-sw01"
+          mst-priority:
+            - {instance: 0, priority: 4096}
+            - {instance: 1, priority: 4096}
+            - {instance: 2, priority: 4096}
+        - device-id: "floor1-sw01"
+          mst-priority:
+            - {instance: 2, priority: 8192}
+
+    link-aggregation:
+      - device-id: "core-sw01"
+        lag-id: "Port-channel1"
+        mode: lacp-active
+        design-note:
+          intent: "floor1-sw01 は席数が多いので 10G を 2 本束ねる。片方の光モジュール・ケーブルの故障でもフロアが止まらないようにするため。"
+          decided-by: "情報システム部 ネットワーク担当"
+          decided-on: "2026-04-01"
+        member-interface:
+          - interface-id: "TenGigabitEthernet1/1/1"
+          - interface-id: "TenGigabitEthernet1/1/2"
+      - device-id: "floor1-sw01"
+        lag-id: "Port-channel1"
+        mode: lacp-active
+        member-interface:
+          - interface-id: "TenGigabitEthernet1/1/1"
+          - interface-id: "TenGigabitEthernet1/1/2"
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: "office", prefix: "192.168.10.0/24", associated-vlan-id: 10}
+      - {subnet-id: "voice", prefix: "192.168.20.0/24", associated-vlan-id: 20}
+      - {subnet-id: "mgmt", prefix: "192.168.99.0/24", associated-vlan-id: 99}
+      - {subnet-id: "guest", prefix: "192.168.120.0/24", associated-vlan-id: 120}
+      - {subnet-id: "wan-link", prefix: "10.255.0.0/30"}
+
+    layer3-interface-config:
+      - device-id: "core-sw01"
+        interface-id: "Vlan10"
+        addresses: [{ip-address: "192.168.10.1", prefix-length: 24, associated-subnet-id: "office"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "Vlan20"
+        addresses: [{ip-address: "192.168.20.1", prefix-length: 24, associated-subnet-id: "voice"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "Vlan99"
+        addresses: [{ip-address: "192.168.99.1", prefix-length: 24, associated-subnet-id: "mgmt"}]
+      - device-id: "core-sw01"
+        interface-id: "Vlan120"
+        addresses: [{ip-address: "192.168.120.1", prefix-length: 24, associated-subnet-id: "guest"}]
+        dhcp-relay-address: ["10.0.0.10"]
+      - device-id: "core-sw01"
+        interface-id: "GigabitEthernet1/0/1"
+        addresses: [{ip-address: "10.255.0.2", prefix-length: 30, associated-subnet-id: "wan-link"}]
+
+    static-route:
+      - device-id: "core-sw01"
+        destination-prefix: "0.0.0.0/0"
+        next-hop: "10.255.0.1"
+        design-note:
+          intent: "WAN ルータは 1 台で経路は 1 つなので、動的ルーティングは使わず静的な既定経路にする。"
+
+  management:
+    management-vlan: 99
+    device-management:
+      - device-id: "floor1-sw01"
+        management-ip-address: "192.168.99.11"
+        management-prefix-length: 24
+        management-gateway: "192.168.99.1"
+        in-band-interface-id: "Vlan99"
+      - device-id: "floor2-sw01"
+        management-ip-address: "192.168.99.12"
+        management-prefix-length: 24
+        management-gateway: "192.168.99.1"
+        in-band-interface-id: "Vlan99"
+
+  services:
+    ntp:
+      server:
+        - {address: "10.0.0.123", prefer: true}
+        - {address: "10.0.0.124"}
