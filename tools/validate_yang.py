@@ -455,6 +455,8 @@ class Validator:
 
             if "device-type" in dev:
                 self.chk_enum(dev["device-type"], DEVICE_TYPE, f"{p}.device-type")
+            if "managed" in dev:
+                self.chk_bool(dev["managed"], f"{p}.managed")
             if "role" in dev:
                 self.chk_enum(dev["role"], DEVICE_ROLE, f"{p}.role")
             if "loopback" in dev:

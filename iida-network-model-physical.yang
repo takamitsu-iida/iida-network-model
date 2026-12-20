@@ -73,6 +73,15 @@ submodule iida-network-model-physical {
           type string;
           description "Vendor of the device (e.g., Cisco, Juniper).";
         }
+        leaf managed {
+          type boolean;
+          default "true";
+          description
+            "false: an existing device that this design does not configure or
+             manage (e.g. the customer's unmanaged L2 switch). No configuration
+             is generated for it and management requirements do not apply; it
+             still appears in connections and diagrams.";
+        }
         leaf model {
           type string;
           description "Model name of the device.";
