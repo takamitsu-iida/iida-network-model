@@ -1001,8 +1001,7 @@ class Validator:
                         except ValueError:
                             self.err(f"{q}.prefix: {px!r} is not a network prefix (host bits must be zero)")
                             continue
-                        if net.version != 4:
-                            self.err(f"{q}.prefix: only IPv4 prefixes")
+                        # IPv4 と IPv6 (IPv6 の組み立ての部品が無いツールは、そのツールの側で明示する)
                         if "summary-only" in x and (kind != "aggregate" or not isinstance(x["summary-only"], bool)):
                             self.err(f"{q}.summary-only: expected boolean (aggregate only)")
 

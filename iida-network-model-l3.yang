@@ -585,7 +585,9 @@ submodule iida-network-model-l3 {
             key "prefix";
             uses design-note;
             description
-              "IPv4 prefixes originated into BGP (network ... mask). A prefix
+              "Prefixes originated into BGP (IPv4: network ... mask; IPv6:
+               network under address-family ipv6. Tools may support IPv4
+               only for building configurations). A prefix
                is advertised only while exactly the same route is in the
                routing table (connected, static or learned from the IGP).";
             leaf prefix {
@@ -597,7 +599,7 @@ submodule iida-network-model-l3 {
             key "prefix";
             uses design-note;
             description
-              "IPv4 aggregate routes (aggregate-address): advertised while
+              "Aggregate routes (aggregate-address; IPv4 or IPv6): advertised while
                BGP has at least one more specific route inside the prefix.
                The way to advertise an address block as a single route
                (see iida-network-address).";
