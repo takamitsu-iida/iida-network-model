@@ -74,6 +74,22 @@ submodule iida-network-model-mgmt {
         type string { length "1..64"; }
         description "ACL (acl/acl-set name) of the sources allowed to log in.";
       }
+      container ssh-server {
+        description
+          "What the device needs to accept SSH: the domain name (Cisco uses
+           it to name the RSA host key) and the RSA key length. Without it,
+           protocol ssh closes the lines to telnet but no SSH key exists
+           (2026-12-20, quality gate).";
+        leaf domain-name {
+          type string { length "1..253"; }
+          description "Domain name of the device (ip domain name / ip dns domain-name).";
+        }
+        leaf rsa-modulus {
+          type uint16 { range "2048 | 3072 | 4096"; }
+          default "2048";
+          description "RSA host key length in bits.";
+        }
+      }
     }
   }
 

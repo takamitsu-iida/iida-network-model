@@ -2055,6 +2055,17 @@ class Validator:
                 self.chk_enum(x, {"ssh", "telnet"}, f"{p}.remote-login.protocol")
             if "idle-timeout-minutes" in rl:
                 self.chk_uint(rl["idle-timeout-minutes"], 0, 35791, f"{p}.remote-login.idle-timeout-minutes")
+            self.chk_keys(rl, {"protocol", "idle-timeout-minutes", "source-acl", "ssh-server"},
+                          f"{p}.remote-login")
+            ss = rl.get("ssh-server")
+            if ss is not None:
+                ss = _dict(ss)
+                self.chk_keys(ss, {"domain-name", "rsa-modulus"}, f"{p}.remote-login.ssh-server")
+                dn = ss.get("domain-name")
+                if not (isinstance(dn, str) and 1 <= len(dn) <= 253):
+                    self.err(f"{p}.remote-login.ssh-server.domain-name: expected a string of 1..253 characters")
+                if "rsa-modulus" in ss and ss["rsa-modulus"] not in (2048, 3072, 4096):
+                    self.err(f"{p}.remote-login.ssh-server.rsa-modulus: expected 2048, 3072 or 4096")
 
     def _validate_snmp(self, s: dict, p: str) -> None:
         for k in ("location", "contact"):
