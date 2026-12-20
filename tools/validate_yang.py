@@ -126,6 +126,11 @@ def _dict(obj: Any) -> dict:
 
 # ── Validator ─────────────────────────────────────────────────────────────────
 
+def _version_param(block_parameter: str) -> str:
+    """Site parameter that keeps a site on an older version of the policy for that block."""
+    return "address-policy-version" if block_parameter == "address-block" else f"{block_parameter}-policy-version"
+
+
 class Validator:
     def __init__(self, data: dict, filename: str) -> None:
         self.data     = data
@@ -1363,8 +1368,11 @@ class Validator:
         usages whose ranges fit in the part without overlapping, site types with at most one policy)
         and the 'address-block' parameter of the sites the policies apply to."""
         types = {str(_dict(t).get("type-id")) for t in _list(st.get("site-type"))}
-        policy_of: dict[str, str] = {}
-        block_len: dict[str, int] = {}
+        policy_of: dict[str, str] = {}                     # site type → its first policy (has a policy at all)
+        policies_of: dict[str, list[str]] = {}             # site type → its policies (one per block parameter)
+        bparam_of: dict[str, str] = {}                     # policy-id → block parameter
+        family_of: dict[str, int] = {}                     # policy-id → 4 | 6
+        block_len: dict[tuple[str, str], int] = {}
         parts_of_policy: dict[str, dict[str, dict]] = {}   # policy-id → part name → assign
         version_of: dict[str, int] = {}
         seen: set[str] = set()
@@ -1387,21 +1395,36 @@ class Validator:
             version_of[str(pid)] = pol.get("version") if isinstance(pol.get("version"), int) else 1
             if "advertise" in pol:
                 self.chk_enum(pol["advertise"], {"block"}, f"{p}.advertise")
+            fam = 4
+            if "address-family" in pol:
+                self.chk_enum(pol["address-family"], {"ipv4", "ipv6"}, f"{p}.address-family")
+                fam = 6 if pol["address-family"] == "ipv6" else 4
+            mx = 32 if fam == 4 else 128
+            bparam = str(pol.get("block-parameter") or ("address-block" if fam == 4 else "address-block-v6"))
+            if "block-parameter" in pol:
+                self.chk_pattern(bparam, RE_NAME, f"{p}.block-parameter")
+            family_of[pid], bparam_of[pid] = fam, bparam
             bl = pol.get("block-length")
             if bl is None:
                 self.err(f"{p}: 'block-length' is mandatory")
                 continue
-            self.chk_uint(bl, 8, 32, f"{p}.block-length")
-            if not isinstance(bl, int) or not 8 <= bl <= 32:
+            self.chk_uint(bl, 8, mx, f"{p}.block-length")
+            if not isinstance(bl, int) or not 8 <= bl <= mx:
                 continue
             for t in _list(_dict(pol.get("applies-to")).get("site-type")):
                 t = str(t)
+                same = [x for x in policies_of.get(t, []) if bparam_of[x] == bparam]
                 if t not in types:
                     self.err(f"{p}.applies-to.site-type: leafref to unknown site-type {t!r}")
-                elif t in policy_of:
-                    self.err(f"{p}.applies-to.site-type: site-type {t!r} already has policy {policy_of[t]!r} (one policy per site type)")
+                elif same:
+                    self.err(f"{p}.applies-to.site-type: site-type {t!r} already has policy {same[0]!r} for {bparam!r}"
+                             " (one policy per site type and block parameter)")
                 else:
-                    policy_of[t], block_len[t] = pid, bl
+                    policy_of.setdefault(t, pid)
+                    policies_of.setdefault(t, []).append(pid)
+                    block_len[(t, bparam)] = bl
+            if fam == 6 and pol.get("usage"):
+                self.err(f"{p}.usage: usage (host ranges) is for IPv4 policies only")
             usages: dict[str, list] = {}
             for j, u in enumerate(_list(pol.get("usage"))):
                 u = _dict(u)
@@ -1463,7 +1486,7 @@ class Validator:
                 if ln is None or pos is None:
                     self.err(f"{q}: 'length' and 'position' are mandatory")
                     continue
-                self.chk_uint(ln, 8, 32, f"{q}.length")
+                self.chk_uint(ln, 8, mx, f"{q}.length")
                 self.chk_uint(pos, 0, 4_294_967_295, f"{q}.position")
                 if not (isinstance(ln, int) and isinstance(pos, int)):
                     continue
@@ -1473,7 +1496,7 @@ class Validator:
                 if pos >= 2 ** (ln - bl):
                     self.err(f"{q}.position: {pos} is outside the block (a /{bl} has {2 ** (ln - bl)} subnets of /{ln})")
                     continue
-                size = 2 ** (32 - ln)
+                size = 2 ** (mx - ln)
                 a = pos * size
                 for x, y, other in spans:
                     if a < y and x < a + size:
@@ -1487,36 +1510,48 @@ class Validator:
                         for x, y, role in usages[uid]:
                             if y >= size:
                                 self.err(f"{q}.usage: range {x}..{y} ({role}) of usage {uid!r} does not fit in a /{ln} (offsets 0..{size - 1})")
+                if "segment-length" in pt:
+                    sl = pt["segment-length"]
+                    self.chk_uint(sl, 8, mx, f"{q}.segment-length")
+                    if isinstance(sl, int) and sl < ln:
+                        self.err(f"{q}.segment-length: /{sl} is shorter than the part (/{ln})")
+                    if "assign" in pt:
+                        self.err(f"{q}.segment-length: a part with assign uses assign/length")
                 if "assign" in pt:
-                    self._chk_assign(_dict(pt["assign"]), ln, "usage" in pt, f"{q}.assign")
+                    self._chk_assign(_dict(pt["assign"]), ln, "usage" in pt, f"{q}.assign", mx)
                     parts_of_policy.setdefault(pid, {})[name] = _dict(pt["assign"])
                 else:
                     parts_of_policy.setdefault(pid, {})[name] = {}
-        self._chk_allocations(ap, st, policy_of, parts_of_policy)
+        self._chk_allocations(ap, st, policies_of, parts_of_policy, family_of)
         self._chk_adv_exceptions(ap, st, policy_of)
+        known_vparams = {_version_param(b) for b in bparam_of.values()} | {"address-policy-version"}
         for s in _list(st.get("site")):
             s = _dict(s)
             t = str(s.get("site-type"))
-            blk = next((x.get("value") for x in _list(s.get("parameter")) if _dict(x).get("name") == "address-block"), None)
-            ver = next((x.get("value") for x in _list(s.get("parameter")) if _dict(x).get("name") == "address-policy-version"), None)
-            if ver is not None:      # 古い版のまま残す拠点 (configbrain の docs/address-policy/design.md 9 章)
-                vp = f"sites.site[{s.get('site-id')}].parameter[address-policy-version]"
-                if t not in policy_of:
-                    self.err(f"{vp}: site type {t!r} has no address policy")
-                elif not str(ver).isdigit() or not 1 <= int(ver) <= version_of.get(policy_of[t], 1):
-                    self.err(f"{vp}: {ver!r} is not a version of policy {policy_of[t]!r} (1..{version_of.get(policy_of[t], 1)})")
-            if blk is None or t not in policy_of:
-                continue
-            p = f"sites.site[{s.get('site-id')}].parameter[address-block]"
-            try:
-                net = ipaddress.ip_network(str(blk))
-            except ValueError:
-                self.err(f"{p}: {blk!r} is not a network prefix (host bits must be zero)")
-                continue
-            if net.version != 4:
-                self.err(f"{p}: only IPv4 blocks are supported for now")
+            params = {str(_dict(x).get("name")): _dict(x).get("value") for x in _list(s.get("parameter"))}
+            mine = {_version_param(bparam_of[pid]): pid for pid in policies_of.get(t, [])}
+            for vname in sorted(known_vparams & set(params)):   # 古い版のまま残す拠点 (configbrain の docs/address-policy/design.md 9 章)
+                ver = params[vname]
+                vp = f"sites.site[{s.get('site-id')}].parameter[{vname}]"
+                if vname not in mine:
+                    self.err(f"{vp}: site type {t!r} has no address policy for this parameter")
+                elif not str(ver).isdigit() or not 1 <= int(ver) <= version_of.get(mine[vname], 1):
+                    self.err(f"{vp}: {ver!r} is not a version of policy {mine[vname]!r} (1..{version_of.get(mine[vname], 1)})")
+            for pid in policies_of.get(t, []):
+                bp = bparam_of[pid]
+                blk = params.get(bp)
+                if blk is None:
+                    continue
+                p = f"sites.site[{s.get('site-id')}].parameter[{bp}]"
+                try:
+                    net = ipaddress.ip_network(str(blk))
+                except ValueError:
+                    self.err(f"{p}: {blk!r} is not a network prefix (host bits must be zero)")
+                    continue
+                if net.version != family_of[pid]:
+                    self.err(f"{p}: {blk} is not IPv{family_of[pid]} (policy {pid!r} is address-family ipv{family_of[pid]})")
 
-    def _chk_assign(self, a: dict, part_len: int, has_usage: bool, q: str) -> None:
+    def _chk_assign(self, a: dict, part_len: int, has_usage: bool, q: str, mx: int = 32) -> None:
         """part/assign: rule (per device / link, length, by, role-offset, lower-side) or on-demand (lengths)."""
         kind = a.get("kind")
         if kind is None:
@@ -1531,7 +1566,7 @@ class Validator:
                 if k in a:
                     self.err(f"{q}.{k}: only for kind rule")
             for j, ln in enumerate(_list(a.get("lengths"))):
-                self.chk_uint(ln, 8, 32, f"{q}.lengths[{j}]")
+                self.chk_uint(ln, 8, mx, f"{q}.lengths[{j}]")
                 if isinstance(ln, int) and ln < part_len:
                     self.err(f"{q}.lengths[{j}]: /{ln} is shorter than the part (/{part_len})")
             return
@@ -1546,7 +1581,7 @@ class Validator:
         if ln is None:
             self.err(f"{q}: 'length' is mandatory for kind rule")
         else:
-            self.chk_uint(ln, 8, 32, f"{q}.length")
+            self.chk_uint(ln, 8, mx, f"{q}.length")
             if isinstance(ln, int) and ln < part_len:
                 self.err(f"{q}.length: /{ln} is shorter than the part (/{part_len})")
         if per != "device":
@@ -1560,7 +1595,7 @@ class Validator:
         elif "role-offset" in a:
             self.err(f"{q}.role-offset: needs 'by'")
         seen: set[str] = set()
-        size = 2 ** (32 - part_len) // 2 ** (32 - ln) if isinstance(ln, int) and ln >= part_len else None
+        size = 2 ** (mx - part_len) // 2 ** (mx - ln) if isinstance(ln, int) and part_len <= ln <= mx else None
         for j, r in enumerate(_list(a.get("role-offset"))):
             r = _dict(r)
             if not r.get("role") or r.get("offset") is None:
@@ -1607,9 +1642,10 @@ class Validator:
                 if v not in circuits:
                     self.err(f"{q}.via: leafref to unknown circuit {v!r}")
 
-    def _chk_allocations(self, ap: dict, st: dict, policy_of: dict[str, str], parts: dict[str, dict[str, dict]]) -> None:
-        """address-plan/allocation: a network prefix, a known site whose policy has the part, an on-demand part,
-        an allowed length, and no overlap with another allocation."""
+    def _chk_allocations(self, ap: dict, st: dict, policies_of: dict[str, list[str]], parts: dict[str, dict[str, dict]],
+                         family_of: dict[str, int]) -> None:
+        """address-plan/allocation: a network prefix, a known site one of whose policies of the same address family
+        has the part, an on-demand part, an allowed length, and no overlap with another allocation."""
         site_type = {str(_dict(x).get("site-id")): str(_dict(x).get("site-type")) for x in _list(st.get("site"))}
         nets: list[tuple[Any, str]] = []
         seen: set[str] = set()
@@ -1641,13 +1677,19 @@ class Validator:
             if sid not in site_type:
                 self.err(f"{q}.site: leafref to unknown site {sid!r}")
                 continue
-            pid = policy_of.get(site_type[sid])
-            if pid is None:
+            pids = policies_of.get(site_type[sid], [])
+            if not pids:
                 self.err(f"{q}.site: site {sid!r} (type {site_type[sid]!r}) has no address policy")
                 continue
             part = str(al["part"])
-            if part not in parts.get(pid, {}):
-                self.err(f"{q}.part: policy {pid!r} has no part {part!r}")
+            have = [x for x in pids if part in parts.get(x, {})]
+            pid = next((x for x in have if family_of.get(x) == net.version), None)
+            if pid is None:
+                if have:
+                    self.err(f"{q}.prefix: {pre} is IPv{net.version}, but part {part!r} is in "
+                             + ", ".join(f"policy {x!r} (ipv{family_of.get(x)})" for x in have))
+                else:
+                    self.err(f"{q}.part: no policy of site type {site_type[sid]!r} has part {part!r}")
                 continue
             a = parts[pid][part]
             if a.get("kind") != "on-demand":

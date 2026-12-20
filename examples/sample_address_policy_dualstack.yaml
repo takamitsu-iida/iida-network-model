@@ -1,0 +1,92 @@
+# IPv6 のアドレスポリシーの見本 (configbrain の docs/address-policy/design.md 24 章、IPv6 の段階 1)
+#
+# 台帳 (address-plan) は 1 つ、ポリシーはアドレスファミリーごと。拠点には IPv4 の /23 (address-block) と
+# IPv6 の /48 (address-block-v6) を割り当て、オフィスと倉庫に IPv4 の /24 と IPv6 の /64 を 1 つずつ使う。
+# IPv4 と IPv6 のポリシーで同じ名前の部分 (office・warehouse) がデュアルスタックの組。
+# ブロック・部分・セグメントの長さはお客様が決める値 (コードに決め打ちしない)。ここでは /48・/64 にした。
+#   ./cb model check yang/examples/sample_address_policy_dualstack.yaml
+
+network-model:
+  address-plan:
+    policy:
+      - policy-id: branch-v4
+        description: 拠点に /23。オフィスと倉庫に /24 ずつ
+        applies-to: {site-type: [branch]}
+        block-length: 23
+        usage:
+          - usage-id: lan-standard
+            range:
+              - {role: network-device, from: 1, to: 31}
+              - {role: client, from: 32, to: 249}
+              - {role: reserved, from: 250, to: 254}
+            gateway: {role: network-device, n: 1}
+        part:
+          - {name: office, length: 24, position: 0, usage: lan-standard, description: オフィスの LAN}
+          - {name: warehouse, length: 24, position: 1, usage: lan-standard, description: 倉庫の LAN}
+      - policy-id: branch-v6
+        address-family: ipv6
+        description: 拠点に /48。オフィスと倉庫に /64 ずつ (IPv4 の同じ名前の部分と組)
+        applies-to: {site-type: [branch]}
+        block-length: 48
+        part:
+          - {name: office, length: 64, position: 0, segment-length: 64, description: オフィスの LAN}
+          - {name: warehouse, length: 64, position: 1, segment-length: 64, description: 倉庫の LAN}
+        design-note:
+          intent: 拠点ごとに /48 を 1 つ。セグメントは SLAAC の前提の /64 (この見本のお客様の決め。長さはどれもポリシーの値)
+          decided-on: "2026-12-20"
+  sites:
+    site-type:
+      - {type-id: branch, name: オフィスと倉庫のある拠点, description: L3 スイッチ 1 台}
+    site:
+      - site-id: S101
+        name: 営業所 101
+        site-type: branch
+        parameter:
+          - {name: address-block, value: "10.2.0.0/23"}
+          - {name: address-block-v6, value: "2001:db8:101::/48"}
+      - site-id: S102
+        name: 営業所 102
+        site-type: branch
+        parameter:
+          - {name: address-block, value: "10.2.2.0/23"}
+          - {name: address-block-v6, value: "2001:db8:102::/48"}
+  physical-layer:
+    device:
+      - device-id: s101-sw-01
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-24P"
+        os-version: "26.1"
+        role: core
+        location: {site-id: S101}
+        interface:
+          - {interface-id: "Vlan10", description: "OFFICE-GW", port-type: other}
+          - {interface-id: "Vlan20", description: "WAREHOUSE-GW", port-type: other}
+      - device-id: s102-sw-01
+        device-type: switch
+        vendor: Cisco
+        model: "C9300-24P"
+        os-version: "26.1"
+        role: core
+        location: {site-id: S102}
+        interface:
+          - {interface-id: "Vlan10", description: "OFFICE-GW", port-type: other}
+          - {interface-id: "Vlan20", description: "WAREHOUSE-GW", port-type: other}
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: "OFFICE"}
+      - {vlan-id: 20, name: "WAREHOUSE"}
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: s101-sw-01
+        interface-id: "Vlan10"
+        addresses: [{ip-address: "10.2.0.1", prefix-length: 24}, {ip-address: "2001:db8:101::1", prefix-length: 64}]
+      - device-id: s101-sw-01
+        interface-id: "Vlan20"
+        addresses: [{ip-address: "10.2.1.1", prefix-length: 24}, {ip-address: "2001:db8:101:1::1", prefix-length: 64}]
+      - device-id: s102-sw-01
+        interface-id: "Vlan10"
+        addresses: [{ip-address: "10.2.2.1", prefix-length: 24}, {ip-address: "2001:db8:102::1", prefix-length: 64}]
+      - device-id: s102-sw-01
+        interface-id: "Vlan20"
+        addresses: [{ip-address: "10.2.3.1", prefix-length: 24}, {ip-address: "2001:db8:102:1::1", prefix-length: 64}]

@@ -35,6 +35,13 @@ module iida-network-address {
      configurations derive values from the policy but never read it as
      configuration itself.";
 
+  revision "2026-12-20" {
+    description
+      "IPv6: address-family (ipv4 | ipv6) and block-parameter (the site
+       parameter that holds the block, e.g. address-block-v6) of a policy;
+       a site type has one policy per block parameter. Lengths up to 128.
+       Usage (host ranges) stays IPv4 only.";
+  }
   revision "2026-12-19" {
     description
       "Policy versions (stage 5): the site parameter
@@ -90,17 +97,42 @@ module iida-network-address {
             type string;
             description
               "Site types (sites/site-type/type-id). A site type has at most
-               one policy.";
+               one policy per block parameter.";
           }
+        }
+        leaf address-family {
+          type enumeration {
+            enum "ipv4";
+            enum "ipv6";
+          }
+          default "ipv4";
+          description
+            "Address family of the policy. IPv4 and IPv6 have separate
+             policies in the same address plan; parts with the same name in
+             the IPv4 and IPv6 policies of a site are a dual-stack pair.";
+        }
+        leaf block-parameter {
+          type string {
+            pattern '[a-zA-Z0-9_.-]+';
+            length "1..64";
+          }
+          description
+            "Name of the site parameter that holds the block (default:
+             'address-block' for IPv4, 'address-block-v6' for IPv6; another
+             name for another block, e.g. 'srv6-locator-block'). A site
+             type has at most one policy per block parameter. A site left on
+             an older version has the parameter 'address-policy-version'
+             (for 'address-block') or '<block-parameter>-policy-version'.";
         }
         leaf block-length {
           type uint8 {
-            range "8..32";
+            range "8..128";
           }
           mandatory true;
           description
-            "Prefix length of the address block of every site (IPv4). The
-             block is the site parameter 'address-block'.";
+            "Prefix length of the address block of every site (up to 32 for
+             IPv4, 128 for IPv6). The block is the site parameter named by
+             block-parameter.";
         }
         leaf advertise {
           type enumeration {
@@ -118,7 +150,7 @@ module iida-network-address {
           key "usage-id";
           description
             "How addresses inside one part are used: ranges of offsets from
-             the start of the part, by role.";
+             the start of the part, by role. IPv4 policies only.";
           leaf usage-id {
             type string {
               pattern '[a-zA-Z0-9_.-]+';
@@ -197,7 +229,7 @@ module iida-network-address {
           }
           leaf length {
             type uint8 {
-              range "8..32";
+              range "8..128";
             }
             mandatory true;
             description "Prefix length of the part. Not shorter than the block.";
@@ -212,6 +244,16 @@ module iida-network-address {
               path "../../usage/usage-id";
             }
             description "How addresses inside the part are used.";
+          }
+          leaf segment-length {
+            type uint8 {
+              range "8..128";
+            }
+            description
+              "Prefix length of the segments (interface subnets) inside the part, when the
+               customer fixes one (e.g., 64 for IPv6 LANs with SLAAC, 24 for IPv4 LANs).
+               Not shorter than the part. Leave it out to accept any length. Parts with
+               assign (loopbacks, links) use assign/length instead.";
           }
           leaf description {
             type string { length "1..256"; }
@@ -250,9 +292,12 @@ module iida-network-address {
             leaf length {
               when "../kind = 'rule'";
               type uint8 {
-                range "8..32";
+                range "8..128";
               }
-              description "Prefix length of each subnet (32 for loopbacks, 31 or 30 for links).";
+              description
+                "Prefix length of each subnet (IPv4: 32 for loopbacks, 31 or 30
+                 for links; IPv6: 128 for loopbacks, 127 or 64 for links, 48
+                 for SRv6 locators).";
             }
             leaf by {
               when "../per = 'device'";
@@ -292,7 +337,7 @@ module iida-network-address {
             leaf-list lengths {
               when "../kind = 'on-demand'";
               type uint8 {
-                range "8..32";
+                range "8..128";
               }
               description "Prefix lengths that may be allocated (any if omitted).";
             }
