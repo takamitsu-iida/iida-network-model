@@ -1,0 +1,102 @@
+# 営業所のルータ 1 台の例 — ACL (ゲスト LAN の入る向き) と管理 (ログイン・基本の設定・NTP・syslog・SNMP) の書き方の見本
+#
+# configbrain の品質ゲート F81 (2026-12-21): ACL と管理の書き方の見本が無く、形を誤って書いた設計書 (acl-binding を一覧に、
+# acl-entry の項目を平らに) が黙って読まれなかった。この例の形どおりに書く。
+#   - ACL は network-model/acl の acl-set (名前・エントリーの一覧)。エントリーの条件は match の下に書く
+#   - インタフェースへの適用は layer3-interface-config の acl-binding (ingress / egress に ACL の名前を 1 つ)
+#   - ログインは management/access (パスワードは書かない。secret-ref は名前だけ)、基本の設定は management/baseline
+#   - NTP・syslog・DNS・SNMP は services (機器ごとに変えるときは services/device-services)
+#
+#   br-rt01    Catalyst 8000V / IOS XE 17.18 (WAN は GigabitEthernet1、社内の LAN は Gi3、来客の LAN は Gi4)
+network-model:
+  physical-layer:
+    device:
+      - device-id: br-rt01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        loopback: 10.3.1.1/32
+        interface:
+          - {interface-id: GigabitEthernet1, description: WAN, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: BR-LAN, port-type: ethernet}
+          - {interface-id: GigabitEthernet4, description: BR-GUEST, port-type: ethernet}
+          - {interface-id: Loopback0, description: router-id / management, port-type: other}
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: wan, prefix: 172.16.1.0/24, description: キャリアの広域イーサネット}
+      - {subnet-id: br-lan, prefix: 10.3.0.0/24, description: 営業所の社内 LAN}
+      - {subnet-id: br-guest, prefix: 10.3.1.128/25, description: 来客用のゲスト LAN}
+    layer3-interface-config:
+      - device-id: br-rt01
+        interface-id: GigabitEthernet1
+        addresses:
+          - {ip-address: 172.16.1.11, prefix-length: 24, associated-subnet-id: wan}
+      - device-id: br-rt01
+        interface-id: GigabitEthernet3
+        addresses:
+          - {ip-address: 10.3.0.1, prefix-length: 24, associated-subnet-id: br-lan}
+      - device-id: br-rt01
+        interface-id: GigabitEthernet4
+        addresses:
+          - {ip-address: 10.3.1.129, prefix-length: 25, associated-subnet-id: br-guest}
+        # ACL の適用: 向き (ingress = 入る向き / egress = 出る向き) ごとに ACL の名前を 1 つ。一覧にはしない
+        acl-binding:
+          ingress: GUEST-IN
+    static-route:
+      - {device-id: br-rt01, destination-prefix: 0.0.0.0/0, next-hop: 172.16.1.254}
+
+  # ACL: 名前付きの拡張 IPv4。エントリーは番号 (sequence) の順に当たり、最後は暗黙の拒否
+  acl:
+    acl-set:
+      - name: GUEST-IN
+        acl-entry:
+          - sequence: 10
+            action: permit
+            match: {protocol: udp, destination-port: 67}           # 来客の端末からルータの DHCP サーバへ
+          - sequence: 20
+            action: deny
+            match: {protocol: ip, destination-address: 10.0.0.0/8}  # 社内へは入れない
+          - sequence: 30
+            action: permit
+            match: {protocol: ip}                                   # ほかは通す (インターネットへ)
+        design-note:
+          intent: 来客の端末を社内に入れない。DHCP だけはルータ自身に届くよう先に許す
+
+  management:
+    # 基本の設定: 書いたものだけ作る (書かなければ機器の既定のまま)
+    baseline:
+      http-server: false
+      lldp: true
+      timezone: {name: JST, offset-hours: 9, offset-minutes: 0}
+      log-buffer-size: 512000
+    # ログイン: パスワードは設計書に書かない (secret-ref は名前だけ。値は組み立てのときに環境変数で渡す)
+    access:
+      user:
+        - {name: netadmin01, privilege: 15, secret-ref: netadmin01_secret}
+      login-authentication: [local]
+      exec-authorization: [local]
+      remote-login:
+        protocol: [ssh]
+        ssh-server: {domain-name: example.internal, rsa-modulus: 2048}
+
+  services:
+    ntp:
+      server:
+        - {address: 10.1.3.10}
+    syslog:
+      severity: informational
+      server:
+        - {address: 10.1.3.10}
+    dns:
+      server:
+        - {address: 10.1.3.10}
+    snmp:
+      location: Branch office
+      contact: Network Team
+      community:
+        - {name: SAMPLE-RO, access: read-only}
+      trap-receiver:
+        - {address: 10.1.3.10, community: SAMPLE-RO}

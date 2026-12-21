@@ -114,7 +114,7 @@ network-model:
       interface:
       - {interface-id: GigabitEthernet1/0/1, description: to spine01 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.33/31}
       - {interface-id: GigabitEthernet1/0/2, description: to spine02 Gi1/0/1, port-type: ethernet-copper, ip-address: 10.200.0.37/31}
-      - {interface-id: GigabitEthernet1/0/10, description: 会計システム, port-type: ethernet-copper}
+      - {interface-id: GigabitEthernet1/0/10, description: ACCOUNTING-SYS, port-type: ethernet-copper}
       - {interface-id: Vlan10, description: ACCOUNTING-GW, port-type: other}
     - device-id: leaf02
       device-type: switch
@@ -127,7 +127,7 @@ network-model:
       interface:
       - {interface-id: GigabitEthernet1/0/1, description: to spine01 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.35/31}
       - {interface-id: GigabitEthernet1/0/2, description: to spine02 Gi1/0/2, port-type: ethernet-copper, ip-address: 10.200.0.39/31}
-      - {interface-id: GigabitEthernet1/0/10, description: 人事システム, port-type: ethernet-copper}
+      - {interface-id: GigabitEthernet1/0/10, description: HR-SYS, port-type: ethernet-copper}
       - {interface-id: Vlan20, description: HR-GW, port-type: other}
     physical-connection:
     - {connection-id: spine01-leaf01, endpoint: [{device-id: spine01, interface-id: GigabitEthernet1/0/1}, {device-id: leaf01, interface-id: GigabitEthernet1/0/1}]}

@@ -32,6 +32,9 @@ from typing import Any
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import yang_schema  # noqa: E402  (同じフォルダ。YANG のモジュールから置いてよいキーを読む)
+
 # ── YANG enumeration sets ─────────────────────────────────────────────────────
 
 DEVICE_TYPE  = {"router","switch","server","firewall","host","load-balancer"}
@@ -114,6 +117,8 @@ DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "referenc
 
 
 # ── helper ────────────────────────────────────────────────────────────────────
+
+_SCHEMA: dict | None = None
 
 def _list(obj: Any) -> list:
     """Return obj as a list, treating None as []."""
@@ -2521,7 +2526,29 @@ class Validator:
         if "number-plan" in nm:
             self._validate_number_plan(_dict(nm["number-plan"]), _dict(nm.get("sites")))
 
+        self._unknown_keys(nm)
         return len(self.errors) == 0
+
+    def _unknown_keys(self, nm: dict) -> None:
+        """YANG のモジュールに無いキーを WARN にする (書いたつもりで読まれない値を黙って通さない。configbrain の品質ゲート F07)。
+        形を詳しく見ている場所で ERROR にしたキーは重ねて出さない。"""
+        global _SCHEMA
+        if _SCHEMA is None:
+            try:
+                _SCHEMA = yang_schema.load(Path(__file__).resolve().parents[1]).get("network-model") or {}
+            except Exception as e:  # noqa: BLE001
+                self.warn(f"YANG のモジュールを読めず、知らないキーを確かめていない ({type(e).__name__}: {e})")
+                _SCHEMA = {}
+                return
+        if not _SCHEMA:
+            return
+        errs = "\n".join(self.errors)
+        for path, k, allowed in yang_schema.unknown_keys(nm, _SCHEMA, "network-model"):
+            if f"{k!r}" in errs and "unknown key" in errs:
+                continue
+            near = [a for a in allowed if a.split("-")[0] == k.split("-")[0] or k in a or a in k][:5]
+            self.warn(f"{path}: unknown key {k!r} (not in the YANG model; it is ignored)"
+                      + (f", did you mean one of {near}?" if near else f", expected one of {allowed}"))
 
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
