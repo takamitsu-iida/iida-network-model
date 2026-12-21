@@ -173,6 +173,15 @@ submodule iida-network-model-mgmt {
         "true: keepalives on idle TCP connections to and from the device
          (stale management sessions are cleared).";
     }
+    leaf banner {
+      type string {
+        length "1..255";
+        pattern '[^^]*';
+      }
+      description
+        "Warning text shown at login (one line; '^' is not allowed because
+         Cisco uses it as the delimiter).";
+    }
     leaf load-interval {
       type uint16 { range "30..600"; }
       units "seconds";

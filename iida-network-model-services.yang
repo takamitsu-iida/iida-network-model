@@ -124,6 +124,13 @@ submodule iida-network-model-services {
         default "read-only";
         description "Access granted to managers using this community.";
       }
+      leaf source-acl {
+        type string { length "1..64"; }
+        description
+          "ACL (acl/acl-set name) of the managers allowed to use this
+           community. The ACL may only match source addresses (it becomes a
+           standard ACL on Cisco).";
+      }
     }
     list trap-receiver {
       key "address";

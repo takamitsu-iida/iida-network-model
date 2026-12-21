@@ -239,6 +239,12 @@ submodule iida-network-model-physical {
             type inet:ip-prefix;
             description "IP address with prefix length assigned to this interface
                          in CIDR notation (e.g., 10.1.0.0/31, 10.0.0.1/32, 2001:db8::1/64).";
+          }          leaf enabled {
+            type boolean;
+            default "true";
+            description
+              "false: the port is administratively shut down (e.g., an unused
+               port kept closed). Not written = the port is left up.";
           }
         }
       }
