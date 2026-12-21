@@ -786,6 +786,11 @@ class Validator:
                 self.chk_ip_address(ra, f"{p}.dhcp-relay-address[{j}]")
             if len(set(map(str, relays))) != len(relays):
                 self.err(f"{p}.dhcp-relay-address: duplicate address")
+            ab = l3if.get("acl-binding")
+            if ab is not None and not isinstance(ab, dict):     # 形の誤り (一覧で書いた) を黙って通さない
+                self.err(f"{p}.acl-binding: must be a container with ingress / egress (got {type(ab).__name__})")
+            elif isinstance(ab, dict) and set(ab) - {"ingress", "egress"}:
+                self.err(f"{p}.acl-binding: unknown keys {sorted(set(ab) - {'ingress', 'egress'})} (ingress / egress only)")
             for k in ("ingress", "egress"):     # iida-network-acl: acl-binding (leafref → acl-set/name)
                 name = _dict(l3if.get("acl-binding")).get(k)
                 if name is not None and name not in self.acl_names:
@@ -1123,11 +1128,16 @@ class Validator:
             elif name in seen:
                 self.err(f"{p}: duplicate name {name!r}")
             seen.add(str(name))
+            # 形の誤り (entry に平らに書いたなど) を黙って通さない (2026-12-21、configbrain の品質ゲート G4)
+            self.chk_keys(a, {"name", "type", "description", "acl-entry", "design-note"}, p)
             if "type" in a:
                 self.chk_enum(a["type"], self.ACL_TYPE, f"{p}.type")
             seqs: set[int] = set()
             for j, e in enumerate(_list(a.get("acl-entry"))):
                 ep = f"{p}.acl-entry[{j}]"
+                self.chk_keys(e, {"sequence", "description", "match", "action", "design-note"}, ep)
+                self.chk_keys(_dict(e.get("match")), {"protocol", "source-address", "destination-address",
+                                                      "source-port", "destination-port"}, f"{ep}.match")
                 if "sequence" not in e:
                     self.err(f"{ep}: missing required key 'sequence'")
                 else:
