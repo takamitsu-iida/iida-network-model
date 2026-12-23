@@ -20,6 +20,12 @@ module iida-network-model {
      iida-network-srv6, iida-network-address,
      iida-network-number.";
 
+  revision "2026-12-23" {
+    description "Add layer3-interface-config/ipv6-ra-suppress: the interface
+                 does not send IPv6 router advertisements (periodic only, or
+                 all including the answers to router solicitations).";
+  }
+
   revision "2026-12-19" {
     description "Add layer2-layer/spanning-tree/mst: the MST region (region
                  name, revision and the VLAN-to-instance map), and

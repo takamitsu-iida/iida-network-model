@@ -176,6 +176,26 @@ submodule iida-network-model-l3 {
              IOS XE 26.2.1 and later: disabled; earlier: enabled), so write
              the intent when the network relies on either behavior.";
         }
+        leaf ipv6-ra-suppress {
+          type enumeration {
+            enum periodic {
+              description
+                "Periodic router advertisements are not sent. The interface
+                 still answers router solicitations, so hosts can still
+                 configure an address from the answer.";
+            }
+            enum all {
+              description
+                "No router advertisements are sent, not even as an answer to
+                 a router solicitation.";
+            }
+          }
+          description
+            "Suppress the IPv6 router advertisements (RA) of an interface
+             that has an IPv6 address. Hosts on the segment then need a
+             static address and default gateway. Absent means the device
+             default (Cisco IOS XE routers send RA).";
+        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description

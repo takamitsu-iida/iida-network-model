@@ -65,7 +65,8 @@ network-model
 │   │   ├── dhcp-relay-address*    # DHCP リレー先 (IP helper address)
 │   │   ├── dhcp-client?           # IPv4 アドレスを DHCP で受け取る (ファイアウォールのインターネットの上り口など。addresses の IPv4 とは一緒に書かない。このインタフェースの description は未対応で、組み立てが WARN を出して設定しない)
 │   │   ├── management-access*     # このインタフェースで受ける機器への管理のアクセス (ping・ssh・https ほか。FortiGate の allowaccess)
-│   │   └── network-role           # つなぐ網の種類 lan / wan / dmz (FortiGate の role)
+│   │   ├── network-role           # つなぐ網の種類 lan / wan / dmz (FortiGate の role)
+│   │   └── ipv6-ra-suppress       # IPv6 のルータの広告 (RA) を止める。periodic = 定期的な分だけ、all = 要求への応答も
 │   ├── host-config[]              # ホスト向け L3 設定
 │   ├── static-route[]             # スタティックルート
 │   ├── first-hop-redundancy[]     # VRRP/HSRP/GLBP グループ設定
@@ -256,6 +257,7 @@ module: iida-network-model
      |  |  +--rw dhcp-client?          boolean
      |  |  +--rw management-access*    enumeration
      |  |  +--rw network-role?         enumeration
+     |  |  +--rw ipv6-ra-suppress?     enumeration
      |  |  +--rw routing
      |  |     +--rw ospf-area?           string
      |  |     +--rw isis-enabled?        boolean
@@ -645,6 +647,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-23   | `layer3-interface-config/ipv6-ra-suppress` (periodic / all。IPv6 のアドレスのある口でルータの広告 (RA) を止める。書かなければ機器の既定)。検証ツールに値の検査 |
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |
 | 2026-12-19   | `layer3-interface-config/dhcp-client` (IPv4 アドレスを DHCP で受け取る口。FortiGate の set mode dhcp)。検証ツールに IPv4 アドレスとの両立の検査 |
