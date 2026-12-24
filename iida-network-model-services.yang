@@ -96,8 +96,10 @@ submodule iida-network-model-services {
 
   grouping snmp-settings {
     description
-      "SNMP v1/v2c agent (2026-12-19). The community names are written in the
-       model as plain values (v2c sends them in clear text anyway).";
+      "SNMP v1/v2c agent (2026-12-19). A community is written either as a plain
+       value ('name' only) or, since 2026-12-24, as a label ('name') plus
+       'secret-ref', the name of the secret that holds the actual community
+       string (the value is then never written in the model).";
     leaf location {
       type string { length "1..255"; }
       description "System location returned to SNMP managers.";
@@ -114,7 +116,18 @@ submodule iida-network-model-services {
           length "1..32";
           pattern '[A-Za-z0-9_.-]+';
         }
-        description "Community name.";
+        description
+          "Community name. When 'secret-ref' is present, this is only a label
+           used inside the model; the community string itself is the secret.";
+      }
+      leaf secret-ref {
+        type string {
+          pattern '[A-Za-z_][A-Za-z0-9_]*';
+          length "1..64";
+        }
+        description
+          "Name of the secret holding the community string (not the value).
+           The value is supplied when the configuration is applied.";
       }
       leaf access {
         type enumeration {
@@ -137,8 +150,8 @@ submodule iida-network-model-services {
       ordered-by user;
       description "Managers that receive SNMP v2c notifications (traps).";
       leaf address {
-        type inet:ipv4-address;
-        description "IPv4 address of the manager.";
+        type inet:ip-address;
+        description "IPv4 or IPv6 address of the manager.";
       }
       leaf community {
         type leafref { path "../../community/name"; }

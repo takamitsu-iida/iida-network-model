@@ -647,6 +647,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |
 | 2026-12-23   | `layer3-interface-config/ipv6-ra-suppress` (periodic / all。IPv6 のアドレスのある口でルータの広告 (RA) を止める。書かなければ機器の既定)。検証ツールに値の検査 |
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |
 | 2026-12-19   | `layer3-interface-config/management-access` (インタフェースで受ける機器への管理のアクセス。ping・ssh・https・http・snmp・telnet。FortiGate の allowaccess)・`network-role` (つなぐ網の種類 lan / wan / dmz。FortiGate の role)。検証ツールに選択肢と重なりの検査 |

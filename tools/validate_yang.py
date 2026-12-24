@@ -2091,6 +2091,7 @@ class Validator:
             if k in s and not (isinstance(s[k], str) and 1 <= len(s[k]) <= 255):
                 self.err(f"{p}.{k}: expected a string of 1..255 characters")
         names: set[str] = set()
+        refs: dict[str, str] = {}
         for j, c in enumerate(_list(s.get("community"))):
             c = _dict(c)
             name = c.get("name")
@@ -2104,6 +2105,13 @@ class Validator:
             names.add(str(name))
             if "access" in c:
                 self.chk_enum(c["access"], {"read-only", "read-write"}, f"{p}.community[{name}].access")
+            if "secret-ref" in c:
+                ref = str(c["secret-ref"])
+                self.chk_pattern(ref, RE_SECRET_REF, f"{p}.community[{name}].secret-ref")
+                if ref in refs:
+                    self.err(f"{p}.community[{name}].secret-ref: {ref!r} is already used by community {refs[ref]!r} "
+                             "(two entries would become the same community)")
+                refs.setdefault(ref, str(name))
         seen: set[str] = set()
         for j, t in enumerate(_list(s.get("trap-receiver"))):
             t = _dict(t)
@@ -2113,8 +2121,6 @@ class Validator:
                 continue
             tp = f"{p}.trap-receiver[{addr}]"
             self.chk_ip_address(addr, f"{tp}.address")
-            if ":" in str(addr):
-                self.err(f"{tp}.address: must be an IPv4 address")
             if str(addr) in seen:
                 self.err(f"{tp}: duplicate address")
             seen.add(str(addr))
