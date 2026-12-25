@@ -26,7 +26,7 @@ network-model
 ├── physical-layer
 │   ├── device[]                   # ネットワーク機器リスト
 │   │   ├── (device-identification grouping)
-│   │   ├── vendor / model / os-version / serial-number
+│   │   ├── vendor / model / os-version
 │   │   ├── role                   # spine/leaf/core/distribution/access/border/oob
 │   │   ├── location               # site-id (→ sites/site)/building/floor/floor-level/room/rack-id/rack-unit
 │   │   ├── hw-revision / install-date / end-of-life-date
@@ -137,7 +137,6 @@ module: iida-network-model
      |  |  +--rw vendor?                 string
      |  |  +--rw model?                  string
      |  |  +--rw os-version?             string
-     |  |  +--rw serial-number?          string
      |  |  +--rw role?                   enumeration
      |  |  +--rw location
      |  |  |  +--rw site-id?       -> /network-model/sites/site/site-id
@@ -855,7 +854,7 @@ python3 -m pyang -f tree -p yang yang/iida-network-model.yang \
 
 | # | 項目 | 状態 | 対象 | 説明 |
 |---|------|------|------|------|
-| 8  | `serial-number` | [x] | device | 資産管理・保守対応の基本情報。 |
+| 8  | `serial-number` | 外した | device | 2026-12-26 に外した。シリアルは実機から観測する値で、故障交換で変わる。設計書には書かず、モデルの外に記録する (configbrain はお客様のリポジトリの `devices/<機器>/inventory.yaml`)。 |
 | 9  | `role` | [x] | device | spine/leaf/core/distribution/access/border/oob など運用上の役割。`device-type` より細粒度のファブリック役割を表現する。 |
 | 10 | `location` 構造化 | [x] | device | `site-id`/`building`/`room`/`rack-id`/`rack-unit` に分割。2026-12-13 に `floor`/`floor-level` を追加。 |
 | 11 | `install-date` / `end-of-life-date` | [x] | device | ライフサイクル管理用。 |

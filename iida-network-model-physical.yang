@@ -90,12 +90,6 @@ submodule iida-network-model-physical {
           type string;
           description "Operating System version of the device.";
         }
-        leaf serial-number {
-          type string {
-            length "1..64";
-          }
-          description "Hardware serial number of the device for asset management.";
-        }
         leaf role {
           type enumeration {
             enum "spine";

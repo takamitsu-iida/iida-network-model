@@ -20,6 +20,15 @@ module iida-network-model {
      iida-network-srv6, iida-network-address,
      iida-network-number.";
 
+  revision "2026-12-26" {
+    description "Remove physical-layer/device/serial-number. A serial number is
+                 an observed fact of the installed hardware, not a design
+                 decision: it changes when a failed device is replaced. It is
+                 recorded outside the model (configbrain keeps it in the
+                 customer repository, devices/<device>/inventory.yaml).
+                 Not backward compatible for data that carries the leaf.";
+  }
+
   revision "2026-12-25" {
     description "Add layer3-interface-config/tcp-mss: rewrite the MSS of the
                  TCP SYN packets through the interface, and
