@@ -1984,6 +1984,17 @@ class Validator:
                         self.chk_uint(a[k], 0, 4294967295, f"{cp}.action.{k}")
                 if "set-dscp" in a:
                     self.chk_uint(a["set-dscp"], 0, 63, f"{cp}.action.set-dscp")
+                if "shape-kbps" in a:
+                    self.chk_uint(a["shape-kbps"], 8, 4294967295, f"{cp}.action.shape-kbps")
+                if "child-policy" in a:
+                    child = next((x for x in _list(qos.get("policy-set")) if x.get("name") == a["child-policy"]), None)
+                    if child is None or a["child-policy"] == name:
+                        self.err(f"{cp}.action.child-policy: leafref to unknown policy-set {a['child-policy']!r}")
+                    elif any("child-policy" in _dict(x.get("action")) for x in _list(child.get("class-map"))):
+                        self.err(f"{cp}.action.child-policy: policy-set {a['child-policy']!r} has a child-policy "
+                                 "of its own (one level of nesting only)")
+                    if "shape-kbps" not in a:
+                        self.err(f"{cp}.action.child-policy: must be written together with shape-kbps")
                 if "queue-priority" in a:
                     self.chk_enum(a["queue-priority"], self.QOS_PRIORITY, f"{cp}.action.queue-priority")
 

@@ -14,6 +14,10 @@ module iida-network-qos {
      Adds named policy-set definitions (class-maps with match/action)
      under network-model and binds them to Layer 3 interfaces.";
 
+  revision "2026-12-25" {
+    description "Add class-map/action/shape-kbps (traffic shaping) and
+                 child-policy (a policy-set nested in a shaped class).";
+  }
   revision "2026-12-12" {
     description "Add nnm:design-note (why the element is the way it is;
                  documentation only).";
@@ -89,6 +93,25 @@ module iida-network-qos {
             leaf set-dscp {
               type uint8 { range "0..63"; }
               description "Re-mark DSCP on matched traffic.";
+            }
+            leaf shape-kbps {
+              type uint32 { range "8..max"; }
+              units "kbps";
+              description
+                "Shape this class to this average rate: packets over the rate
+                 are queued and sent later instead of being dropped (unlike
+                 max-bandwidth-kbps, which this tool builds as a policer).
+                 Used on an egress policy, typically on class-default, to
+                 fit a circuit whose contracted rate is lower than the
+                 interface speed.";
+            }
+            leaf child-policy {
+              type leafref { path "/nnm:network-model/nqos:qos/nqos:policy-set/nqos:name"; }
+              description
+                "A policy-set applied inside this class (hierarchical QoS):
+                 the classes of the child policy share the rate this class
+                 is shaped to. Written together with shape-kbps. The child
+                 policy must not have a child-policy of its own.";
             }
             leaf queue-priority {
               type enumeration {
