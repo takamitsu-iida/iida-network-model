@@ -196,6 +196,18 @@ submodule iida-network-model-l3 {
              static address and default gateway. Absent means the device
              default (Cisco IOS XE routers send RA).";
         }
+        leaf tcp-mss {
+          type uint16 { range "500..1460"; }
+          units "bytes";
+          description
+            "Rewrite the maximum segment size (MSS) of the TCP SYN packets
+             that pass through this interface to this value (Cisco: ip tcp
+             adjust-mss). Use it on the LAN-side interface of a router whose
+             WAN path has an MTU shorter than 1500 bytes, so that TCP does
+             not depend on path MTU discovery (ICMP is often filtered on the
+             way). A common value is the shortest path MTU minus 40 (IPv4
+             and TCP headers). IPv4 only. Absent means no rewrite.";
+        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description

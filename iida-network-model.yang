@@ -20,6 +20,13 @@ module iida-network-model {
      iida-network-srv6, iida-network-address,
      iida-network-number.";
 
+  revision "2026-12-25" {
+    description "Add layer3-interface-config/tcp-mss: rewrite the MSS of the
+                 TCP SYN packets through the interface, and
+                 sites/circuit/mtu-bytes: the largest IP packet a circuit
+                 carries (for WAN paths with an MTU shorter than 1500).";
+  }
+
   revision "2026-12-23" {
     description "Add layer3-interface-config/ipv6-ra-suppress: the interface
                  does not send IPv6 router advertisements (periodic only, or

@@ -783,6 +783,8 @@ class Validator:
                 self.err(f"{p}.proxy-arp: must be boolean")
             if l3if.get("ipv6-ra-suppress") not in (None, "periodic", "all"):
                 self.err(f"{p}.ipv6-ra-suppress: must be periodic or all")
+            if "tcp-mss" in l3if:
+                self.chk_uint(l3if["tcp-mss"], 500, 1460, f"{p}.tcp-mss")
             mga = _list(l3if.get("management-access"))
             for j, x in enumerate(mga):
                 self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")
@@ -2255,6 +2257,8 @@ class Validator:
                 self.chk_enum(c["role"], CIRCUIT_ROLE, f"{p}.role")
             if "bandwidth-mbps" in c:
                 self.chk_uint(c["bandwidth-mbps"], 1, 4_294_967_295, f"{p}.bandwidth-mbps")
+            if "mtu-bytes" in c:
+                self.chk_uint(c["mtu-bytes"], 576, 9216, f"{p}.mtu-bytes")
             if "network" in c:
                 self.chk_pattern(str(c["network"]), RE_NAME, f"{p}.network")
             eps = _list(c.get("endpoint"))

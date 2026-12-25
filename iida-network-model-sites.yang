@@ -201,6 +201,16 @@ submodule iida-network-model-sites {
           units "Mbps";
           description "Contracted bandwidth of the circuit.";
         }
+        leaf mtu-bytes {
+          type uint16 { range "576..9216"; }
+          units "bytes";
+          description
+            "Largest IP packet the circuit carries without fragmentation
+             (e.g., 1454 for a PPPoE access line, 1300 for some tunnels).
+             Absent means 1500. A fact about the circuit for the design
+             checks (TCP MSS, fragments and traffic classification); it is
+             not configured on the devices.";
+        }
         leaf role {
           type enumeration {
             enum "primary" { description "The circuit normally used."; }
