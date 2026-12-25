@@ -208,6 +208,20 @@ submodule iida-network-model-l3 {
              way). A common value is the shortest path MTU minus 40 (IPv4
              and TCP headers). IPv4 only. Absent means no rewrite.";
         }
+        leaf ip-mtu {
+          type uint16 { range "68..9216"; }
+          units "bytes";
+          description
+            "Largest IPv4 packet the device sends on this interface (Cisco:
+             ip mtu). A larger packet is fragmented here, or dropped with an
+             ICMP error when its DF bit is set. Use it on the WAN-side
+             interface of a router whose circuit carries less than 1500
+             bytes (sites/circuit/mtu-bytes), so that this device, not the
+             carrier network, decides where packets are fragmented. Set the
+             same value at both ends of a link (routing protocols compare
+             it). IPv4 only. Absent means the interface default (1500 on
+             Ethernet).";
+        }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
           description

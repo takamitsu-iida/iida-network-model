@@ -785,6 +785,8 @@ class Validator:
                 self.err(f"{p}.ipv6-ra-suppress: must be periodic or all")
             if "tcp-mss" in l3if:
                 self.chk_uint(l3if["tcp-mss"], 500, 1460, f"{p}.tcp-mss")
+            if "ip-mtu" in l3if:
+                self.chk_uint(l3if["ip-mtu"], 68, 9216, f"{p}.ip-mtu")
             mga = _list(l3if.get("management-access"))
             for j, x in enumerate(mga):
                 self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")
