@@ -569,8 +569,15 @@ submodule iida-network-model-l2 {
               length "1..64";
             }
             description
-              "RADIUS server group of the default 802.1X method list. The group,
-               its servers and aaa new-model are not built from this model yet.";
+              "RADIUS server group of 802.1X: the name of a
+               management/access/server-group (type radius) of the switch.";
+          }
+          leaf unauthenticated-vlan {
+            type uint16 { range "1..4094"; }
+            description
+              "VLAN (layer2-layer/vlan) for clients that are not authenticated yet.
+               Needed on platforms that cannot turn 802.1X on without one
+               (no port is a member of it). Not used on the others.";
           }
         }
         leaf ra-guard-policy {
@@ -621,6 +628,10 @@ submodule iida-network-model-l2 {
           container dot1x {
             leaf enabled { type boolean; default true; description "false = no 802.1X."; }
             leaf radius-group { type string { length "1..64"; } description "RADIUS server group."; }
+            leaf unauthenticated-vlan {
+              type uint16 { range "1..4094"; }
+              description "VLAN for clients that are not authenticated yet.";
+            }
             description "802.1X of this switch.";
           }
         }

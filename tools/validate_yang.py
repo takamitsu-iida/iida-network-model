@@ -353,7 +353,9 @@ class Validator:
                 if not isinstance(v, dict):
                     self.err(f"{q}.dot1x: must be a mapping")
                 else:
-                    self.chk_keys(v, {"enabled", "radius-group"}, f"{q}.dot1x")
+                    self.chk_keys(v, {"enabled", "radius-group", "unauthenticated-vlan"}, f"{q}.dot1x")
+                    if "unauthenticated-vlan" in v:
+                        self.chk_uint(v["unauthenticated-vlan"], 1, 4094, f"{q}.dot1x.unauthenticated-vlan")
                     if "enabled" in v:
                         self.chk_bool(v["enabled"], f"{q}.dot1x.enabled")
                     if v.get("enabled", True) is not False and not v.get("radius-group"):

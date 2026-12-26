@@ -25,6 +25,8 @@ module iida-network-model {
                  access): groups of RADIUS / TACACS+ servers that the method
                  lists login-authentication and exec-authorization name.
                  The shared key is a name (secret-ref), not the value.
+                 Add port-protection/dot1x/unauthenticated-vlan (and the
+                 per-device dot1x); dot1x/radius-group names a server-group.
                  Remove physical-layer/device/serial-number. A serial number is
                  an observed fact of the installed hardware, not a design
                  decision: it changes when a failed device is replaced. It is
