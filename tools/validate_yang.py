@@ -92,7 +92,7 @@ ADDR_ROLE    = {"network-device","client","server","reserved"}
 DESIGN_NOTE_PARENTS = {
     "",
     "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
-    "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation",
+    "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation", "layer2-layer/mlag-domain",
     "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/mst", "layer2-layer/spanning-tree/device",
     "layer2-layer/vtp", "layer2-layer/vtp/device",
     "layer2-layer/port-protection", "layer2-layer/port-protection/device",
@@ -704,6 +704,42 @@ class Validator:
                 peer_did = mlag.get("peer-device-id")
                 if peer_did:
                     self.chk_device_ref(peer_did, f"{p}.mlag.peer-device-id")
+                if "mlag-id" in mlag:
+                    self.chk_uint(mlag["mlag-id"], 1, 65_535, f"{p}.mlag.mlag-id")
+
+        seen_dom: set[str] = set()
+        for i, dom in enumerate(_list(l2.get("mlag-domain"))):
+            p = f"layer2-layer.mlag-domain[{i}]"
+            did_ = dom.get("domain-id")
+            if did_ is None or str(did_) == "":
+                self.err(f"{p}: missing required key 'domain-id'")
+            else:
+                if str(did_) in seen_dom:
+                    self.err(f"{p}: duplicate domain-id {did_!r}")
+                seen_dom.add(str(did_))
+                p = f"layer2-layer.mlag-domain[{did_}]"
+            if "system-mac" in dom:
+                self.chk_pattern(dom["system-mac"], re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$"), f"{p}.system-mac")
+            mems = _list(dom.get("member"))
+            if len(mems) != 2:
+                self.err(f"{p}: 'member' must list exactly 2 devices, got {len(mems)}")
+            seen_mem: set[str] = set()
+            for j, mem in enumerate(mems):
+                mp = f"{p}.member[{j}]"
+                mdid = mem.get("device-id")
+                if not mdid:
+                    self.err(f"{mp}: missing required key 'device-id'")
+                    continue
+                if mdid in seen_mem:
+                    self.err(f"{mp}: duplicate device-id {mdid!r}")
+                seen_mem.add(mdid)
+                mp = f"{p}.member[{mdid}]"
+                self.chk_device_ref(mdid, f"{mp}.device-id")
+                for leaf in ("peer-link", "keepalive-interface"):
+                    if not mem.get(leaf):
+                        self.err(f"{mp}: '{leaf}' is mandatory")
+                    else:
+                        self.chk_pattern(mem[leaf], RE_IF_ID, f"{mp}.{leaf}")
 
     # ── layer3-layer ──────────────────────────────────────────────────────────
 

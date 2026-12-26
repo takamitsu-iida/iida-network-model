@@ -26,7 +26,13 @@ module iida-network-model {
                  decision: it changes when a failed device is replaced. It is
                  recorded outside the model (configbrain keeps it in the
                  customer repository, devices/<device>/inventory.yaml).
-                 Not backward compatible for data that carries the leaf.";
+                 Not backward compatible for data that carries the leaf.
+                 Multi-chassis LAG pair: add layer2-layer/mlag-domain (the two
+                 member devices, each with its peer-link and its
+                 keepalive-interface, and an optional system-mac) and
+                 link-aggregation/mlag/mlag-id (the number that ties an
+                 aggregate to the same aggregate on the peer; NX-OS vPC number,
+                 EXOS MLAG id). New nodes only.";
   }
 
   revision "2026-12-25" {

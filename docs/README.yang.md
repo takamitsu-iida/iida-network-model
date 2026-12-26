@@ -225,6 +225,15 @@ module: iida-network-model
      |        +--rw domain-id?        string
      |        +--rw peer-device-id?   -> ../../../../physical-layer/device/device-id
      |        +--rw peer-lag-id?      string
+     |        +--rw mlag-id?          uint16
+     |  +--rw mlag-domain* [domain-id]
+     |     +--rw design-note!
+     |     +--rw domain-id     string
+     |     +--rw system-mac?   string
+     |     +--rw member* [device-id]
+     |        +--rw device-id              -> ../../../../physical-layer/device/device-id
+     |        +--rw peer-link              string
+     |        +--rw keepalive-interface    string
      +--rw layer3-layer
      |  +--rw ip-subnet* [subnet-id]
      |  |  +--rw design-note!
@@ -559,6 +568,15 @@ module: iida-network-model
 
 LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択し、`mlag` サブコンテナで MLAG/vPC の対向デバイス・ドメインを記述します。`physical-connection/endpoint/lag-ref` から LAG ID を参照することで、どの物理接続が LAG メンバーかを明示できます。
 
+### `layer2-layer/mlag-domain`
+
+マルチシャーシの LAG の組 (MLAG、NX-OS の vPC) を表します。組の 2 台を `member` に書き、それぞれに 2 台をつなぐ線 `peer-link`
+(vPC の peer-link、EXOS の ISC の口。VLAN はふつうのトランクとして書く) と、相手に届くアドレスを持つ L3 インタフェース
+`keepalive-interface` (EXOS は ISC の VLAN のインタフェース、NX-OS は peer-keepalive の送信元) を書きます。アドレスと VRF は
+`layer3-interface-config` のもので、相手のアドレスはもう 1 台の記述から求めます。組に入る LAG は、`link-aggregation` の
+`mlag/domain-id` がこの `domain-id` のものです。`mlag/mlag-id` は相手の同じ LAG と対にする番号 (vPC の番号、EXOS の MLAG の ID) で、
+書かなければ LAG の番号です。
+
 ### `layer2-layer/spanning-tree` と `layer2-layer/vtp`
 
 スパニングツリーは、全体の `mode` (rapid-pvst / pvst / mst) と `bpdu-guard` (PortFast のポートで既定で BPDU ガード) を書き、`device[]` で機器ごとに上書きします。`device[].vlan-priority[]` (`vlans` は `10,20-30` の形、`priority` は 0〜61440 の 4096 の倍数) は、その機器を VLAN のルート (か予備) にするプライオリティで、VLAN ごとに動くモード (rapid-pvst / pvst) のときに使います。mode が mst のときは、`mst` にリージョン (`region-name` は 32 文字まで・`revision`・`instance[]` の `id` (1〜4094) と `vlans`) をネットワークに 1 つだけ書き (同じリージョンの機器は名前・リビジョン・VLAN とインスタンスの対応がすべて同じでなければならない)、`device[].mst-priority[]` (`instance` は 0 (IST) か `mst/instance` の id、`priority` は 4096 の倍数) で機器をインスタンスのルートにします。インスタンスに割り当てない VLAN はインスタンス 0 (IST) に入ります。`vtp` は Cisco の VLAN Trunking Protocol のモードで、VTP に参加させないときに transparent か off を書きます。どれも書かなければ機種の既定のままです。
@@ -597,7 +615,7 @@ presence コンテナで、書くときは `intent` が必須です。
 | `change-id` | `string` (パターン `CHG-[0-9]{4}-[0-9]+`) | — | 決めた (最後に変えた) 変更の ID。`iida-network-maintenance` の計画書の `plan-id`。計画書の `reason`・`decision` に詳しい経緯がある |
 | `reference` | `string` のリスト | — | 理由の出どころの文書 (要件定義書・設計レビューの議事録・お客様の規程) の名前か URL |
 
-置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`・`spanning-tree` (と `spanning-tree/device`)・`vtp` (と `vtp/device`)、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
+置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`・`mlag-domain`・`spanning-tree` (と `spanning-tree/device`)・`vtp` (と `vtp/device`)、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
 
 ```yaml
 layer2-layer:

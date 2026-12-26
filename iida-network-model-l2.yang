@@ -312,6 +312,78 @@ submodule iida-network-model-l2 {
             }
             description "Corresponding aggregate interface id on the peer device.";
           }
+          leaf mlag-id {
+            when "../enabled = 'true'";
+            type uint16 {
+              range "1..65535";
+            }
+            description
+              "Number that ties this aggregate to the same aggregate on the peer
+               (NX-OS vPC number, EXOS MLAG id). The same value on both devices.
+               Not written = the number of the aggregate (lag-id).";
+          }
+        }
+      }
+
+      list mlag-domain {
+        key "domain-id";
+        uses design-note;
+        description
+          "A multi-chassis LAG pair (MLAG, NX-OS vPC, MC-LAG): the two devices
+           that present aggregates to a neighbor as one device, the link
+           between them and the address they use to reach each other. The
+           aggregates that belong to the pair are the link-aggregation entries
+           whose mlag/domain-id names this domain.";
+        leaf domain-id {
+          type string {
+            length "1..64";
+          }
+          description "Domain identifier shared by the pair (NX-OS vPC domain number).";
+        }
+        leaf system-mac {
+          type string {
+            pattern '[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}';
+          }
+          description
+            "LACP system MAC address the pair presents to the neighbor. Not
+             written = the platform chooses.";
+        }
+        list member {
+          key "device-id";
+          min-elements 2;
+          max-elements 2;
+          description "The two devices of the pair.";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "A device of the pair.";
+          }
+          leaf peer-link {
+            type string {
+              pattern '[a-zA-Z0-9_./:-]+';
+              length "1..128";
+            }
+            mandatory true;
+            description
+              "Interface or aggregate on this device that connects to the other
+               device of the pair (NX-OS vPC peer-link, EXOS ISC port). Its L2
+               configuration (the VLANs it carries) is written like any other
+               trunk.";
+          }
+          leaf keepalive-interface {
+            type string {
+              pattern '[a-zA-Z0-9_./:-]+';
+              length "1..128";
+            }
+            mandatory true;
+            description
+              "L3 interface on this device whose address the pair uses to reach
+               each other (EXOS: the VLAN interface of the ISC VLAN; NX-OS: the
+               peer-keepalive source, e.g. mgmt0 or an SVI). The address and the
+               VRF are those of layer3-interface-config for this interface; the
+               peer address is that of the other member.";
+          }
         }
       }
 
