@@ -1209,3 +1209,4 @@ topology-syslog -i /var/log/network-syslog.txt
 | 2026-08-24 | 初版 |
 | 2026-12-12 | なぜ変えるかの記録 `reason`・`requested-by`・`decision`（`topic`・`choice`・`alternative`・`rationale`・`decided-by`・`decided-on`）を追加 |
 | 2026-12-09   | インタフェースの IS-IS の隣接のレベル `routing/isis-circuit-type` (level-1 / level-1-2 / level-2-only) を追加 |
+| 2026-12-26   | `management/access/server-group` (RADIUS・TACACS+ のサーバのグループ。名前・`type`・`source-interface`・`server[]` = 名前・アドレス・`secret-ref`・`auth-port`・`acct-port`)。`login-authentication`・`exec-authorization` はグループの名前を書く。共有鍵の値は書かない。名前でなく枠 (primary / secondary) でサーバを持つ機種は、並びの順を枠にする |

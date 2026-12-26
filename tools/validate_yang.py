@@ -70,6 +70,8 @@ RE_IF_ID     = re.compile(r'^[a-zA-Z0-9_./-]+$')
 RE_RD_RT     = re.compile(r'^(?:[0-9]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+):[0-9]+$')
 RE_ISIS_NET  = re.compile(r'^[0-9a-fA-F]{2}(?:\.[0-9a-fA-F]{4}){3,9}\.00$')
 RE_NAME      = re.compile(r'^[a-zA-Z0-9_.-]+$')
+RE_AAA_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,30}$")
+RE_AAA_IPV4 = re.compile(r"^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$")
 RE_SECRET_REF = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')
 RE_SYSTEM_IP = re.compile(r'^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
 RE_SDWAN_WORD = re.compile(r'^[a-z0-9-]{1,32}$')
@@ -2118,6 +2120,60 @@ class Validator:
             for k in ("secret", "password"):
                 if k in u:
                     self.err(f"{p}.user[{name}].{k}: passwords are not written in the model (use 'secret-ref')")
+        groups: set[str] = set()
+        servers: set[str] = set()
+        for j, g in enumerate(_list(acc.get("server-group"))):
+            g = _dict(g)
+            gname = g.get("name")
+            if not gname:
+                self.err(f"{p}.server-group[{j}]: missing required key 'name'")
+                continue
+            gp = f"{p}.server-group[{gname}]"
+            self.chk_keys(g, {"name", "type", "source-interface", "server"}, gp)
+            self.chk_pattern(str(gname), RE_AAA_NAME, f"{gp}.name")
+            if str(gname) == "local":
+                self.err(f"{gp}.name: 'local' is the name of the local method")
+            if str(gname) in groups:
+                self.err(f"{gp}: duplicate name {gname!r}")
+            groups.add(str(gname))
+            if "type" not in g:
+                self.err(f"{gp}: missing mandatory leaf 'type'")
+            else:
+                self.chk_enum(g["type"], {"radius", "tacacs"}, f"{gp}.type")
+            if not _list(g.get("server")):
+                self.err(f"{gp}.server: at least one server is required")
+            for k, sv in enumerate(_list(g.get("server"))):
+                sv = _dict(sv)
+                sname = sv.get("name")
+                if not sname:
+                    self.err(f"{gp}.server[{k}]: missing required key 'name'")
+                    continue
+                sp = f"{gp}.server[{sname}]"
+                self.chk_keys(sv, {"name", "address", "secret-ref", "auth-port", "acct-port"}, sp)
+                self.chk_pattern(str(sname), RE_AAA_NAME, f"{sp}.name")
+                if str(sname) in servers:
+                    self.err(f"{sp}: duplicate server name {sname!r} (a server name is unique across the groups)")
+                servers.add(str(sname))
+                if "address" not in sv:
+                    self.err(f"{sp}: missing mandatory leaf 'address'")
+                else:
+                    self.chk_pattern(str(sv["address"]), RE_AAA_IPV4, f"{sp}.address")
+                if "secret-ref" not in sv:
+                    self.err(f"{sp}: missing mandatory leaf 'secret-ref'")
+                else:
+                    self.chk_pattern(str(sv["secret-ref"]), RE_SECRET_REF, f"{sp}.secret-ref")
+                for k2 in ("key", "secret", "password"):
+                    if k2 in sv:
+                        self.err(f"{sp}.{k2}: shared keys are not written in the model (use 'secret-ref')")
+                for k2 in ("auth-port", "acct-port"):
+                    if k2 in sv:
+                        self.chk_uint(sv[k2], 1, 65535, f"{sp}.{k2}")
+                        if g.get("type") == "tacacs":
+                            self.err(f"{sp}.{k2}: only for a RADIUS server")
+        for key in ("login-authentication", "exec-authorization"):
+            for x in _list(acc.get(key)):
+                if str(x) != "local" and "server-group" in acc and str(x) not in groups:
+                    self.err(f"{p}.{key}: method {x!r} is neither 'local' nor a server-group of this access")
         rl = acc.get("remote-login")
         if rl is not None:
             rl = _dict(rl)

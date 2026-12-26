@@ -44,12 +44,74 @@ submodule iida-network-model-mgmt {
            into a variable of the delivery form, e.g., a template variable.";
       }
     }
+    list server-group {
+      key "name";
+      description
+        "A group of authentication servers (RADIUS or TACACS+), tried in the
+         order written. A method list names the group. A platform that has no
+         named groups (primary / secondary slots) takes the order as the slot.";
+      leaf name {
+        type string {
+          pattern '[A-Za-z][A-Za-z0-9_\-]*';
+          length "1..31";
+        }
+        must ". != 'local'" { error-message "'local' is the name of the local method."; }
+        description "Name of the group.";
+      }
+      leaf type {
+        type enumeration { enum "radius"; enum "tacacs"; }
+        mandatory true;
+        description "Protocol of every server of the group.";
+      }
+      leaf source-interface {
+        type string { length "1..64"; }
+        description
+          "Interface of the device (e.g., Vlan10, Loopback0) whose address is
+           the source of the requests. Some platforms need it.";
+      }
+      list server {
+        key "name";
+        ordered-by user;
+        min-elements 1;
+        description "A server of the group.";
+        leaf name {
+          type string {
+            pattern '[A-Za-z][A-Za-z0-9_\-]*';
+            length "1..31";
+          }
+          description "Name of the server (unique in the model's groups of a device).";
+        }
+        leaf address {
+          type string {
+            pattern '((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
+          }
+          mandatory true;
+          description "IPv4 address of the server.";
+        }
+        leaf secret-ref {
+          type string {
+            pattern '[A-Za-z_][A-Za-z0-9_]*';
+            length "1..64";
+          }
+          mandatory true;
+          description "Name of the shared key (not the value), as for a user's secret-ref.";
+        }
+        leaf auth-port {
+          type uint16 { range "1..65535"; }
+          description "Authentication port (RADIUS only; the platform default if omitted).";
+        }
+        leaf acct-port {
+          type uint16 { range "1..65535"; }
+          description "Accounting port (RADIUS only; the platform default if omitted).";
+        }
+      }
+    }
     leaf-list login-authentication {
       type string { length "1..64"; }
       ordered-by user;
       description
         "Login authentication methods, in the order tried: 'local' or the
-         name of a server group.";
+         name of a server group (server-group/name).";
     }
     leaf-list exec-authorization {
       type string { length "1..64"; }

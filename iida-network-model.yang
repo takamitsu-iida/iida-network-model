@@ -21,7 +21,11 @@ module iida-network-model {
      iida-network-number.";
 
   revision "2026-12-26" {
-    description "Remove physical-layer/device/serial-number. A serial number is
+    description "Add management/access/server-group (and the per-device
+                 access): groups of RADIUS / TACACS+ servers that the method
+                 lists login-authentication and exec-authorization name.
+                 The shared key is a name (secret-ref), not the value.
+                 Remove physical-layer/device/serial-number. A serial number is
                  an observed fact of the installed hardware, not a design
                  decision: it changes when a failed device is replaced. It is
                  recorded outside the model (configbrain keeps it in the
