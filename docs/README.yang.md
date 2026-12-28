@@ -91,14 +91,16 @@ network-model
         ├── ntp!/server[]
         └── syslog!
 │
-└── sites                          # 拠点・拠点の型・地域・WAN の回線 (構成図と一覧のため。コンフィグには使わない)
+└── sites                          # 拠点・拠点の型・地域・WAN の回線 (構成図と一覧のため。コンフィグに使うのは overlay の sd-wan・ipsec と、それが通る回線の端点だけ)
     ├── region[]                   # 地域 (parent で入れ子)
     ├── site-type[]                # 拠点の型 (標準の設計。template = 型紙の場所、parameter = 値の既定)
     ├── site[]                     # 拠点 (site-type・region・address・parameter = 型紙に埋める値)
     ├── circuit[]                  # WAN の回線 (carrier・service-type・network・bandwidth-mbps・role)
     │   └── endpoint[]             # 収容する拠点と機器・インタフェース (1 か 2)
     └── overlay[]                  # 回線の上の論理の網 (ipsec・gre・dmvpn・sd-wan。topology・underlay の網)
-        └── member[]               # 参加する拠点と役割 (hub・spoke・peer)
+        ├── ipsec                  # サイト間の IPsec の値 (IKEv2・事前共有鍵の名前・ike・esp・dpd・トンネルの MTU / MSS・address-pool)
+        ├── member[]               # 参加する拠点と役割 (hub・spoke・peer)。edge[] = トンネルを張る機器
+        └── tunnel[]               # 値を固定するトンネル (a・b の device-id・address・interface-id・source-interface-id)
 ```
 
 ---
@@ -549,9 +551,44 @@ module: iida-network-model
            +--rw topology?      enumeration
            +--rw underlay*      string
            +--rw description?   string
+           +--rw ipsec
+           |  +--rw ike-version?        uint8
+           |  +--rw authentication?     enumeration
+           |  +--rw secret-ref?         string
+           |  +--rw ike
+           |  |  +--rw encryption*         ipsec-encryption
+           |  |  +--rw integrity*          ipsec-integrity
+           |  |  +--rw dh-group*           uint8
+           |  |  +--rw lifetime-seconds?   uint32
+           |  +--rw esp
+           |  |  +--rw encryption*         ipsec-encryption
+           |  |  +--rw integrity*          ipsec-integrity
+           |  |  +--rw pfs-group?          uint8
+           |  |  +--rw lifetime-seconds?   uint32
+           |  +--rw dpd!
+           |  |  +--rw interval-seconds    uint16
+           |  |  +--rw retry-seconds       uint16
+           |  +--rw tunnel-mtu-bytes?   uint16
+           |  +--rw tunnel-tcp-mss?     uint16
+           |  +--rw address-pool?       inet:ipv4-prefix
            +--rw member* [site-id]
-              +--rw site-id    -> ../../../site/site-id
-              +--rw role?      enumeration
+           |  +--rw site-id    -> ../../../site/site-id
+           |  +--rw role?      enumeration
+           |  +--rw edge* [device-id]
+           |     +--rw device-id    string
+           +--rw tunnel* [tunnel-id]
+              +--rw tunnel-id     string
+              +--rw secret-ref?   string
+              +--rw a
+              |  +--rw device-id              string
+              |  +--rw address?               string
+              |  +--rw interface-id?          string
+              |  +--rw source-interface-id?   string
+              +--rw b
+                 +--rw device-id              string
+                 +--rw address?               string
+                 +--rw interface-id?          string
+                 +--rw source-interface-id?   string
 ```
 
 <br><br>
@@ -592,6 +629,17 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 ### `layer3-layer/vrf`
 
 VRF を定義します。ルートターゲット (`route-target-import`/`route-target-export`) とアドレスファミリーはネットワーク全体で 1 つ、ルート識別子 `rd` は VRF を置く機器 (`device[device-id]`) ごとに持ちます。インタフェースは `layer3-interface-config/vrf` で VRF に入れます。
+
+### `sites/overlay` の `ipsec` と `tunnel`
+
+サイト間の IPsec VPN (ルートベース・IKEv2・事前共有鍵) を、`type: ipsec` のオーバーレイに書きます。暗号の組・寿命・DPD は
+オーバーレイに 1 つだけ書き、両端の機器へ同じ値を配ります。鍵は名前 (`secret-ref`) だけを書き、値は書きません。どの機器の間に張るかは
+`topology` と `member/edge` から、どの口から張るかは `underlay` の網につながる回線の端点 (`circuit/endpoint`) から求めます。
+トンネルの口は `physical-layer/device/interface` には書かず、`tunnel[]` の `a`・`b` に名前とアドレスを書きます。その名前は、
+`layer3-interface-config` (ルーティングだけ。アドレスは書かない) とファイアウォールの `security/zone` から参照できます。`tunnel[]` に
+無い組は `address-pool` から /30 を順に切り出します。メンバーを足すと順番が変わることがあるので、運用に入る網では `tunnel[]` に書いて
+固定してください (例 `examples/sample_ipsec_cisco.yaml`・`examples/sample_ipsec_fortigate.yaml`)。`ipsec` の無いオーバーレイは、
+今までどおり構成図と一覧のためだけのものです。
 
 ### `management`
 
@@ -664,6 +712,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-28   | `sites/overlay` に `ipsec` (IKE・ESP の暗号の組、鍵の名前、DPD、トンネルの MTU・MSS、アドレスの元) と `tunnel` (両端の機器・アドレス・トンネルの口)。`layer3-interface-config` とゾーンの口がトンネルの口を参照できる。検証ツールに `_validate_ipsec`。例 `examples/sample_ipsec_cisco.yaml`・`sample_ipsec_fortigate.yaml` |
 | 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |
 | 2026-12-23   | `layer3-interface-config/ipv6-ra-suppress` (periodic / all。IPv6 のアドレスのある口でルータの広告 (RA) を止める。書かなければ機器の既定)。検証ツールに値の検査 |
 | 2026-12-18   | 独立モジュール `iida-network-evpn` (`evpn-vxlan`: `replication`・`vtep`・`l2vni`) を追加。BGP のネイバーに `route-reflector-client` を追加。検証ツールに VTEP・L2 VNI の照合 (`_validate_evpn`)。例 `examples/sample_evpn_fabric.yaml` (スパイン 2・リーフ 2) |

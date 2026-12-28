@@ -86,8 +86,12 @@ submodule iida-network-model-l3 {
         leaf interface-id {
           type leafref {
             path "../../../physical-layer/device[device-id=current()/../device-id]/interface/interface-id";
+            require-instance false;
           }
-          description "Reference to the physical interface on that device.";
+          description
+            "Reference to the physical interface on that device, or the
+             interface-id of an IPsec tunnel end (sites/overlay/tunnel). The
+             address of a tunnel interface is written in the tunnel.";
         }
         list addresses {
           key "ip-address";

@@ -87,6 +87,8 @@ RE_PARAM = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
 OVERLAY_TYPE = {"ipsec","gre","dmvpn","sd-wan","other"}
 OVERLAY_TOPO = {"hub-and-spoke","full-mesh","point-to-point"}
 OVERLAY_ROLE = {"hub","spoke","peer"}
+IPSEC_ENC    = {"aes-128","aes-192","aes-256","aes-128-gcm","aes-256-gcm","3des","des"}
+IPSEC_INTEG  = {"sha256","sha384","sha512","sha1","md5"}
 ADDR_ROLE    = {"network-device","client","server","reserved"}
 
 # Where design-note (iida-network-model-notes) may appear. Paths are schema paths
@@ -423,6 +425,18 @@ class Validator:
                 }
 
         st = _dict(nm.get("sites"))
+        # IPsec tunnel interfaces (sites/overlay/tunnel): zones and layer3-interface-config may name them
+        for o in _list(st.get("overlay")):
+            for t in _list(_dict(o).get("tunnel")):
+                for k in ("a", "b"):
+                    e = _dict(_dict(t).get(k))
+                    did, ifid = e.get("device-id"), e.get("interface-id")
+                    if not did or not ifid:
+                        continue
+                    if ifid in self.iface_ids.get(did, set()):
+                        self.err(f"sites.overlay[{_dict(o).get('overlay-id')}].tunnel[{_dict(t).get('tunnel-id')}].{k}.interface-id: "
+                                 f"{ifid!r} is already an interface of {did!r}")
+                    self.iface_ids.setdefault(did, set()).add(ifid)
         if "site" in st:
             self.site_ids = {str(_dict(x).get("site-id")) for x in _list(st.get("site")) if _dict(x).get("site-id")}
 
@@ -2440,6 +2454,7 @@ class Validator:
                         self.chk_pattern(str(t["color"]), RE_SDWAN_WORD, f"{tp}.color")
                     for sv in _list(t.get("allow-service")):
                         self.chk_pattern(str(sv), RE_SDWAN_WORD, f"{tp}.allow-service")
+            self._validate_ipsec(o, p)
             ms = _list(o.get("member"))
             if not ms:
                 self.err(f"{p}.member: at least one member is required")
@@ -2483,6 +2498,100 @@ class Validator:
                 self.warn(f"{p}: hub-and-spoke overlay without a hub member")
             if topo == "point-to-point" and len(ms) != 2:
                 self.err(f"{p}.member: a point-to-point overlay has exactly 2 members, got {len(ms)}")
+
+    def _validate_ipsec(self, o: dict, p: str) -> None:
+        """sites/overlay の ipsec と tunnel。"""
+        for k in ("ipsec", "tunnel"):
+            if k in o and o.get("type") != "ipsec":
+                self.err(f"{p}.{k}: only when type = 'ipsec'")
+        if "ipsec" in o:
+            x, q = _dict(o["ipsec"]), f"{p}.ipsec"
+            self.chk_keys(x, {"ike-version", "authentication", "secret-ref", "ike", "esp", "dpd", "tunnel-mtu-bytes",
+                              "tunnel-tcp-mss", "address-pool"}, q)
+            if "ike-version" in x and x["ike-version"] != 2:
+                self.err(f"{q}.ike-version: only 2")
+            if "authentication" in x:
+                self.chk_enum(x["authentication"], {"pre-shared-key"}, f"{q}.authentication")
+            if "secret-ref" in x:
+                self.chk_pattern(x["secret-ref"], RE_SECRET_REF, f"{q}.secret-ref")
+            for name, ranges in (("ike", (120, 86400)), ("esp", (120, 172800))):
+                s_ = _dict(x.get(name))
+                self.chk_keys(s_, {"encryption", "integrity", "lifetime-seconds"} | ({"dh-group"} if name == "ike" else {"pfs-group"}),
+                              f"{q}.{name}")
+                for k, allowed in (("encryption", IPSEC_ENC), ("integrity", IPSEC_INTEG), ("dh-group", None)):
+                    if k not in s_:
+                        continue
+                    if not isinstance(s_[k], list):
+                        self.err(f"{q}.{name}.{k}: expected a list")
+                        continue
+                    if len(set(map(str, s_[k]))) != len(s_[k]):
+                        self.err(f"{q}.{name}.{k}: duplicate value")
+                    for j, v in enumerate(s_[k]):
+                        if allowed:
+                            self.chk_enum(v, allowed, f"{q}.{name}.{k}[{j}]")
+                        else:
+                            self.chk_uint(v, 1, 32, f"{q}.{name}.{k}[{j}]")
+                if "pfs-group" in s_:
+                    self.chk_uint(s_["pfs-group"], 1, 32, f"{q}.{name}.pfs-group")
+                if "lifetime-seconds" in s_:
+                    self.chk_uint(s_["lifetime-seconds"], *ranges, f"{q}.{name}.lifetime-seconds")
+            if "dpd" in x:
+                d_ = _dict(x["dpd"])
+                self.chk_keys(d_, {"interval-seconds", "retry-seconds"}, f"{q}.dpd")
+                for k, lo, hi in (("interval-seconds", 10, 3600), ("retry-seconds", 2, 60)):
+                    if k not in d_:
+                        self.err(f"{q}.dpd: missing mandatory leaf {k!r}")
+                    else:
+                        self.chk_uint(d_[k], lo, hi, f"{q}.dpd.{k}")
+            if "tunnel-mtu-bytes" in x:
+                self.chk_uint(x["tunnel-mtu-bytes"], 576, 9216, f"{q}.tunnel-mtu-bytes")
+            if "tunnel-tcp-mss" in x:
+                self.chk_uint(x["tunnel-tcp-mss"], 500, 1460, f"{q}.tunnel-tcp-mss")
+            if "address-pool" in x:
+                try:
+                    if ipaddress.IPv4Network(str(x["address-pool"])).prefixlen > 30:
+                        self.err(f"{q}.address-pool: at most /30")
+                except ValueError:
+                    self.err(f"{q}.address-pool: invalid IPv4 prefix {x['address-pool']!r}")
+        edges = {str(_dict(e).get("device-id")) for m in _list(o.get("member")) for e in _list(_dict(m).get("edge"))}
+        seen: set[str] = set()
+        for j, t in enumerate(_list(o.get("tunnel"))):
+            t = _dict(t)
+            tid = t.get("tunnel-id")
+            q = f"{p}.tunnel[{tid or j}]"
+            if not tid:
+                self.err(f"{q}: missing required key 'tunnel-id'")
+            else:
+                self.chk_pattern(tid, RE_NAME, f"{q}.tunnel-id")
+                if tid in seen:
+                    self.err(f"{q}: duplicate tunnel-id {tid!r}")
+                seen.add(tid)
+            self.chk_keys(t, {"tunnel-id", "secret-ref", "a", "b"}, q)
+            if "secret-ref" in t:
+                self.chk_pattern(t["secret-ref"], RE_SECRET_REF, f"{q}.secret-ref")
+            nets = []
+            for k in ("a", "b"):
+                e = _dict(t.get(k))
+                self.chk_keys(e, {"device-id", "address", "interface-id", "source-interface-id"}, f"{q}.{k}")
+                did = e.get("device-id")
+                if not did:
+                    self.err(f"{q}.{k}: missing mandatory leaf 'device-id'")
+                    continue
+                if self.chk_device_ref(did, f"{q}.{k}.device-id") and did not in edges:
+                    self.err(f"{q}.{k}.device-id: {did!r} is not an edge of a member of the overlay")
+                if "interface-id" in e:
+                    self.chk_pattern(e["interface-id"], RE_IF_ID, f"{q}.{k}.interface-id")
+                if "source-interface-id" in e:
+                    self.chk_iface_ref(did, e["source-interface-id"], f"{q}.{k}.source-interface-id")
+                if "address" in e:
+                    try:
+                        if "/" not in str(e["address"]):
+                            raise ValueError
+                        nets.append(ipaddress.IPv4Interface(str(e["address"])))
+                    except ValueError:
+                        self.err(f"{q}.{k}.address: expected address/length, got {e['address']!r}")
+            if len(nets) == 2 and (nets[0].network != nets[1].network or nets[0].ip == nets[1].ip):
+                self.err(f"{q}: the addresses {nets[0]} and {nets[1]} are not two addresses of one subnet")
 
     # ── design notes (iida-network-model-notes) ─────────────────────────────
 

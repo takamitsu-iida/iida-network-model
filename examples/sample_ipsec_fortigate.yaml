@@ -1,0 +1,113 @@
+# サイト間の IPsec VPN の例 (2) — センターが FortiGate、リモートが Cisco のルータ (Catalyst 8000V)
+#
+# configbrain2 の入力の例 (台帳 fgt-fortios74 と c8000v-iosxe1718)。ルートベース・IKEv2・事前共有鍵。
+#
+#   10.1.0.0/24 --- port2 hq-fw-01 port1 ====== インターネット ====== Gi2 osaka-rt-01 Gi3 --- 10.2.0.0/24
+#                          vpn-osaka  <------- 172.31.0.0/30 ------->  Tunnel10
+#
+# - トンネルの口 (FortiGate は phase1 の名前。15 文字まで) は、ゾーン VPN に入れて規則で使う
+# - FortiGate は規則の無い通信を捨てるので、行きと帰りの規則を書く
+# - FortiGate の側にはトンネルの口の MTU・MSS の部品が無いので、MSS は Cisco の側の口で両方向に効かせる
+
+network-model:
+  physical-layer:
+    device:
+      - device-id: hq-fw-01
+        device-type: firewall
+        vendor: Fortinet
+        model: FortiGate-VM
+        os-version: "7.4.14"
+        role: border
+        location: {site-id: HQ}
+        interface:
+          - {interface-id: port1, description: INTERNET, port-type: ethernet}
+          - {interface-id: port2, description: LAN, port-type: ethernet}
+      - device-id: osaka-rt-01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        location: {site-id: OSAKA}
+        interface:
+          - {interface-id: GigabitEthernet2, description: INTERNET, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+
+  layer2-layer:
+    layer2-interface-config:
+      - {device-id: hq-fw-01, interface-id: port1, l2-mode: layer3}
+      - {device-id: hq-fw-01, interface-id: port2, l2-mode: layer3}
+
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: hq-fw-01
+        interface-id: port1
+        addresses: [{ip-address: 203.0.113.2, prefix-length: 30}]
+      - device-id: hq-fw-01
+        interface-id: port2
+        addresses: [{ip-address: 10.1.0.1, prefix-length: 24}]
+      - device-id: hq-fw-01
+        interface-id: vpn-osaka         # sites/overlay/tunnel の口。相手から ping で確かめられるようにする
+        management-access: [ping]
+      - device-id: osaka-rt-01
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: 198.51.100.2, prefix-length: 30}]
+      - device-id: osaka-rt-01
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: 10.2.0.1, prefix-length: 24}]
+    static-route:
+      - {device-id: hq-fw-01, destination-prefix: 0.0.0.0/0, next-hop: 203.0.113.1}
+      - {device-id: hq-fw-01, destination-prefix: 10.2.0.0/24, next-hop: 172.31.0.2}
+      - {device-id: osaka-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 198.51.100.1}
+      - {device-id: osaka-rt-01, destination-prefix: 10.1.0.0/24, next-hop: 172.31.0.1}
+
+  security:
+    zone:
+      - name: LAN
+        device: [{device-id: hq-fw-01, interface: [port2]}]
+      - name: VPN
+        device: [{device-id: hq-fw-01, interface: [vpn-osaka]}]
+    address:
+      - {name: HQ-LAN, prefix: 10.1.0.0/24}
+      - {name: OSAKA-LAN, prefix: 10.2.0.0/24}
+    policy:
+      - device-id: hq-fw-01
+        rule:
+          - {sequence: 10, name: HQ-TO-OSAKA, from-zone: [LAN], to-zone: [VPN], source: [HQ-LAN], destination: [OSAKA-LAN],
+             service: [any], action: allow, log: true}
+          - {sequence: 20, name: OSAKA-TO-HQ, from-zone: [VPN], to-zone: [LAN], source: [OSAKA-LAN], destination: [HQ-LAN],
+             service: [any], action: allow, log: true}
+
+  sites:
+    site:
+      - {site-id: HQ, name: 本社}
+      - {site-id: OSAKA, name: 大阪支店}
+    circuit:
+      - circuit-id: inet-hq
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: HQ, device-id: hq-fw-01, interface-id: port1}]
+      - circuit-id: inet-osaka
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: OSAKA, device-id: osaka-rt-01, interface-id: GigabitEthernet2}]
+    overlay:
+      - overlay-id: ipsec-main
+        name: 拠点間 VPN
+        type: ipsec
+        topology: hub-and-spoke
+        underlay: [internet]
+        ipsec:
+          secret-ref: vpn_psk
+          ike: {encryption: [aes-256], integrity: [sha256], dh-group: [14], lifetime-seconds: 28800}
+          esp: {encryption: [aes-256], integrity: [sha256], pfs-group: 14, lifetime-seconds: 3600}
+          dpd: {interval-seconds: 10, retry-seconds: 3}
+          tunnel-mtu-bytes: 1400
+          tunnel-tcp-mss: 1360
+        member:
+          - {site-id: HQ, role: hub, edge: [{device-id: hq-fw-01}]}
+          - {site-id: OSAKA, edge: [{device-id: osaka-rt-01}]}
+        tunnel:
+          - tunnel-id: hq-osaka
+            a: {device-id: hq-fw-01, address: 172.31.0.1/30, interface-id: vpn-osaka}
+            b: {device-id: osaka-rt-01, address: 172.31.0.2/30, interface-id: Tunnel10}

@@ -65,7 +65,8 @@ module iida-network-security {
           leaf-list interface {
             type string;
             min-elements 1;
-            description "Interface ids (physical-layer/device/interface).
+            description "Interface ids (physical-layer/device/interface, or the
+                         interface-id of an IPsec tunnel end in sites/overlay/tunnel).
                          An interface belongs to at most one zone.";
           }
         }

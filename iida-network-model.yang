@@ -20,6 +20,16 @@ module iida-network-model {
      iida-network-srv6, iida-network-address,
      iida-network-number.";
 
+  revision "2026-12-28" {
+    description "Add sites/overlay/ipsec (site-to-site IPsec: IKEv2 and ESP
+                 proposals, pre-shared key by name, DPD, tunnel MTU / MSS,
+                 address pool) and sites/overlay/tunnel (fixed values of a
+                 tunnel: addresses, interface names, source interface).
+                 layer3-interface-config/interface-id and
+                 security/zone/device/interface may name a tunnel interface.
+                 New nodes only.";
+  }
+
   revision "2026-12-26" {
     description "Add management/access/server-group (and the per-device
                  access): groups of RADIUS / TACACS+ servers that the method

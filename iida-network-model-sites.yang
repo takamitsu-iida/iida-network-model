@@ -4,6 +4,10 @@ submodule iida-network-model-sites {
     prefix "nnm";
   }
 
+  import ietf-inet-types {
+    prefix "inet";
+  }
+
   include iida-network-model-notes;
 
   description
@@ -18,12 +22,70 @@ submodule iida-network-model-sites {
 
      Devices point to their site with physical-layer/device/location/site-id.
 
-     Documentation and diagrams only: tools that generate device
-     configurations must not read these lists.";
+     Mostly for documentation and diagrams. Tools that generate device
+     configurations read only the overlays that carry their own settings
+     (overlay/sd-wan, overlay/ipsec) and the circuit endpoints those
+     overlays run over.";
 
   // ===========================================================================
   // Sites
   // ===========================================================================
+  typedef ipsec-encryption {
+    type enumeration {
+      enum "aes-128"     { description "AES-CBC, 128-bit key."; }
+      enum "aes-192"     { description "AES-CBC, 192-bit key."; }
+      enum "aes-256"     { description "AES-CBC, 256-bit key."; }
+      enum "aes-128-gcm" { description "AES-GCM, 128-bit key, 16-byte ICV."; }
+      enum "aes-256-gcm" { description "AES-GCM, 256-bit key, 16-byte ICV."; }
+      enum "3des"        { description "Triple DES. Weak: existing networks only."; }
+      enum "des"         { description "DES. Broken: laboratory use only."; }
+    }
+    description "Encryption algorithm of an IKE or ESP SA.";
+  }
+
+  typedef ipsec-integrity {
+    type enumeration {
+      enum "sha256" { description "HMAC-SHA2-256."; }
+      enum "sha384" { description "HMAC-SHA2-384."; }
+      enum "sha512" { description "HMAC-SHA2-512."; }
+      enum "sha1"   { description "HMAC-SHA1. Weak: existing networks only."; }
+      enum "md5"    { description "HMAC-MD5. Weak: existing networks only."; }
+    }
+    description "Integrity algorithm of an IKE or ESP SA.";
+  }
+
+  grouping ipsec-tunnel-end {
+    leaf device-id {
+      type string { length "1..64"; }
+      mandatory true;
+      description "The device (an edge of a member of the overlay).";
+    }
+    leaf address {
+      type string {
+        pattern '[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}';
+      }
+      description
+        "Address of the tunnel interface with its length, e.g.
+         '172.31.0.1/30'. Both ends are in the same subnet.";
+    }
+    leaf interface-id {
+      type string {
+        pattern '[a-zA-Z0-9_./-]+';
+        length "1..64";
+      }
+      description
+        "Name of the tunnel interface on the device, e.g. 'Tunnel10' or, on
+         a FortiGate, the phase 1 name 'vpn-osaka'. It is not in
+         physical-layer/device/interface.";
+    }
+    leaf source-interface-id {
+      type string { length "1..64"; }
+      description
+        "The interface the tunnel leaves from. Omit when the device has one
+         circuit in 'underlay'.";
+    }
+  }
+
   grouping site-parameters {
     list parameter {
       key "name";
@@ -383,6 +445,119 @@ submodule iida-network-model-sites {
             }
           }
         }
+        container ipsec {
+          when "../type = 'ipsec'";
+          description
+            "Site-to-site IPsec settings: route-based tunnels (one tunnel
+             interface per peer), IKEv2 and a pre-shared key. The same
+             values are used at both ends of every tunnel of the overlay.
+             An ipsec overlay without this container is documentation only.";
+          leaf ike-version {
+            type uint8 { range "2"; }
+            default "2";
+            description "IKE version. Only IKEv2 for now.";
+          }
+          leaf authentication {
+            type enumeration {
+              enum "pre-shared-key" { description "A shared key (secret-ref)."; }
+            }
+            default "pre-shared-key";
+            description "How the peers authenticate each other.";
+          }
+          leaf secret-ref {
+            type string {
+              pattern '[A-Za-z_][A-Za-z0-9_]*';
+              length "1..64";
+            }
+            description
+              "Name of the pre-shared key. The value is never written in the
+               model. A tunnel can name its own key (tunnel/secret-ref).";
+          }
+          container ike {
+            description "IKE SA.";
+            leaf-list encryption {
+              type ipsec-encryption;
+              ordered-by user;
+              description "Encryption algorithms, most preferred first.";
+            }
+            leaf-list integrity {
+              type ipsec-integrity;
+              ordered-by user;
+              description "Integrity algorithms (the PRF is the same), most preferred first.";
+            }
+            leaf-list dh-group {
+              type uint8 { range "1..32"; }
+              ordered-by user;
+              description "Diffie-Hellman groups, most preferred first.";
+            }
+            leaf lifetime-seconds {
+              type uint32 { range "120..86400"; }
+              units "seconds";
+              description "Lifetime of the IKE SA. Omit for the platform default.";
+            }
+          }
+          container esp {
+            description "IPsec (ESP) SA.";
+            leaf-list encryption {
+              type ipsec-encryption;
+              ordered-by user;
+              description "Encryption algorithms, most preferred first.";
+            }
+            leaf-list integrity {
+              type ipsec-integrity;
+              ordered-by user;
+              description
+                "Integrity algorithms, most preferred first. Not used with
+                 the GCM algorithms, which carry their own integrity.";
+            }
+            leaf pfs-group {
+              type uint8 { range "1..32"; }
+              description "Diffie-Hellman group for perfect forward secrecy. Omit for no PFS.";
+            }
+            leaf lifetime-seconds {
+              type uint32 { range "120..172800"; }
+              units "seconds";
+              description "Lifetime of the IPsec SA. Omit for the platform default.";
+            }
+          }
+          container dpd {
+            presence "Dead peer detection is configured.";
+            description "Dead peer detection. Omit for the platform default.";
+            leaf interval-seconds {
+              type uint16 { range "10..3600"; }
+              units "seconds";
+              mandatory true;
+              description "How often the peer is checked.";
+            }
+            leaf retry-seconds {
+              type uint16 { range "2..60"; }
+              units "seconds";
+              mandatory true;
+              description "How soon an unanswered check is sent again.";
+            }
+          }
+          leaf tunnel-mtu-bytes {
+            type uint16 { range "576..9216"; }
+            units "bytes";
+            description
+              "IP MTU of the tunnel interfaces: the largest packet that goes
+               into a tunnel without being fragmented after encryption.";
+          }
+          leaf tunnel-tcp-mss {
+            type uint16 { range "500..1460"; }
+            units "bytes";
+            description
+              "TCP MSS written into the SYN packets through the tunnel
+               interfaces (at most tunnel-mtu-bytes - 40).";
+          }
+          leaf address-pool {
+            type inet:ipv4-prefix;
+            description
+              "The tunnel interface addresses of the tunnels that are not in
+               the 'tunnel' list are cut from this prefix, one /30 each, in
+               the order of the tunnels.";
+          }
+        }
         list member {
           key "site-id";
           min-elements 1;
@@ -410,7 +585,10 @@ submodule iida-network-model-sites {
             key "device-id";
             description
               "The devices of the site that join the overlay (sd-wan
-               overlays: the edge routers).";
+               overlays: the edge routers; ipsec overlays: the routers or
+               firewalls that terminate the tunnels). The interface a tunnel
+               leaves from is the circuit endpoint of the device whose
+               'network' is in 'underlay'.";
             leaf device-id {
               type string { length "1..64"; }
               description "The device (physical-layer device-id).";
@@ -440,6 +618,39 @@ submodule iida-network-model-sites {
                 "Route types of the service VPNs the edge advertises into
                  the overlay (first version: the same for every VRF).";
             }
+          }
+        }
+        list tunnel {
+          when "../type = 'ipsec'";
+          key "tunnel-id";
+          description
+            "Tunnels whose values are fixed. The tunnels follow from
+             'topology' and the member edges; a pair of devices that is not
+             here gets an address from 'address-pool' and an interface name
+             chosen by the tool. Write a tunnel here to name its interface
+             in routing (layer3-interface-config/routing), in a firewall zone or
+             in a static route, or to keep the values when members are added.";
+          leaf tunnel-id {
+            type string {
+              pattern '[a-zA-Z0-9_.-]+';
+              length "1..64";
+            }
+            description "Unique identifier of the tunnel in the overlay.";
+          }
+          leaf secret-ref {
+            type string {
+              pattern '[A-Za-z_][A-Za-z0-9_]*';
+              length "1..64";
+            }
+            description "Name of the pre-shared key of this tunnel (default: ipsec/secret-ref).";
+          }
+          container a {
+            description "One end.";
+            uses ipsec-tunnel-end;
+          }
+          container b {
+            description "The other end.";
+            uses ipsec-tunnel-end;
           }
         }
       }
