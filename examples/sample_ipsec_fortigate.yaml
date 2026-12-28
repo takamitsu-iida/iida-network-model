@@ -58,8 +58,11 @@ network-model:
     static-route:
       - {device-id: hq-fw-01, destination-prefix: 0.0.0.0/0, next-hop: 203.0.113.1}
       - {device-id: hq-fw-01, destination-prefix: 10.2.0.0/24, next-hop: 172.31.0.2}
+      # トンネルが落ちたときに捨てる経路。無いと、向こうの LAN あての通信が既定経路から暗号化されずに出る
+      - {device-id: hq-fw-01, destination-prefix: 10.2.0.0/24, next-hop: blackhole, administrative-distance: 254}
       - {device-id: osaka-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 198.51.100.1}
       - {device-id: osaka-rt-01, destination-prefix: 10.1.0.0/24, next-hop: 172.31.0.1}
+      - {device-id: osaka-rt-01, destination-prefix: 10.1.0.0/24, next-hop: blackhole, administrative-distance: 254}
 
   security:
     zone:

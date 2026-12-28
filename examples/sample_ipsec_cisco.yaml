@@ -7,6 +7,7 @@
 #   10.1.0.0/24                     10.2.0.0/24 / 10.3.0.0/24
 #
 # - 大阪は静的経路、名古屋は OSPF でトンネルの向こうの LAN を知る (OSPF は layer3-interface-config にトンネルの口の行を書く)
+# - トンネルが落ちたときに向こうの LAN あての通信を捨てる経路 (next-hop: blackhole、管理距離 254) を、機器ごとに書く
 # - 鍵は名前 (secret-ref) だけ。名古屋だけ別の鍵
 # - 203.0.113.0/24 などは文書用のアドレス
 
@@ -75,9 +76,14 @@ network-model:
     static-route:
       - {device-id: hq-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 203.0.113.1}
       - {device-id: hq-rt-01, destination-prefix: 10.2.0.0/24, next-hop: 172.31.0.2}
+      # トンネルが落ちたときに捨てる経路。無いと、向こうの LAN あての通信が既定経路から暗号化されずに出る
+      - {device-id: hq-rt-01, destination-prefix: 10.2.0.0/24, next-hop: blackhole, administrative-distance: 254}
+      - {device-id: hq-rt-01, destination-prefix: 10.3.0.0/24, next-hop: blackhole, administrative-distance: 254}
       - {device-id: osaka-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 198.51.100.1}
       - {device-id: osaka-rt-01, destination-prefix: 10.1.0.0/24, next-hop: 172.31.0.1}
+      - {device-id: osaka-rt-01, destination-prefix: 10.1.0.0/24, next-hop: blackhole, administrative-distance: 254}
       - {device-id: nagoya-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 192.0.2.1}
+      - {device-id: nagoya-rt-01, destination-prefix: 10.1.0.0/24, next-hop: blackhole, administrative-distance: 254}
     routing-config:
       - {device-id: hq-rt-01, router-id: 10.1.0.1, ospf: {process-id: 1, area: [{area-id: "0"}]}}
       - {device-id: nagoya-rt-01, router-id: 10.3.0.1, ospf: {process-id: 1, area: [{area-id: "0"}]}}

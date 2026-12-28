@@ -931,7 +931,8 @@ class Validator:
                     self.err(f"{p}: duplicate key ({rt.get('device-id')}, {dst}, {nh})")
                 seen_rt.add(key)
                 self.chk_ip_prefix(dst, f"{p}.destination-prefix")
-                self.chk_ip_address(nh, f"{p}.next-hop")
+                if nh != "blackhole":       # discard route
+                    self.chk_ip_address(nh, f"{p}.next-hop")
             if "device-id" in rt:
                 self.chk_device_ref(rt["device-id"], f"{p}.device-id")
             if "sequence" in rt:

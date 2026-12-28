@@ -396,8 +396,22 @@ submodule iida-network-model-l3 {
           description "Destination network prefix in CIDR format.";
         }
         leaf next-hop {
-          type inet:ip-address;
-          description "Next-hop IP address.";
+          type union {
+            type inet:ip-address;
+            type enumeration {
+              enum blackhole {
+                description
+                  "Silently discard the traffic (Cisco IOS XE: Null0,
+                   FortiOS: set blackhole enable).";
+              }
+            }
+          }
+          description
+            "Next-hop IP address, or 'blackhole' to discard the traffic.
+             A blackhole route with a high administrative-distance (e.g.
+             254) for each network behind a site-to-site VPN tunnel keeps
+             the traffic from following the default route unencrypted
+             while the tunnel is down.";
         }
         leaf administrative-distance {
           type uint8;
