@@ -49,6 +49,11 @@ network-model:
         multicast: {rendezvous-point: [{address: 10.0.0.1}]}
   management:
     baseline: {log-timestamps: true}
+    access:
+      server-group:
+        - {name: RAD-GRP, type: radius, via-out-of-band: true, server: [{name: RAD-1, address: 192.168.200.41, secret-ref: radius_key}]}
+      user: [{name: netadmin, secret-ref: netadmin_password}]
+      login-authentication: [RAD-GRP, local]
     device-management:
       - device-id: sw01
         out-of-band: {enabled: true, interface-id: GigabitEthernet0/0, ip-address: 192.168.100.11, prefix-length: 24, gateway: 192.168.100.1}

@@ -2359,7 +2359,7 @@ class Validator:
                 self.err(f"{p}.server-group[{j}]: missing required key 'name'")
                 continue
             gp = f"{p}.server-group[{gname}]"
-            self.chk_keys(g, {"name", "type", "source-interface", "server"}, gp)
+            self.chk_keys(g, {"name", "type", "source-interface", "via-out-of-band", "server"}, gp)
             self.chk_pattern(str(gname), RE_AAA_NAME, f"{gp}.name")
             if str(gname) == "local":
                 self.err(f"{gp}.name: 'local' is the name of the local method")
