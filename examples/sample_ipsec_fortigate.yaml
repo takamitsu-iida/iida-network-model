@@ -7,7 +7,7 @@
 #
 # - トンネルの口 (FortiGate は phase1 の名前。15 文字まで) は、ゾーン VPN に入れて規則で使う
 # - FortiGate は規則の無い通信を捨てるので、行きと帰りの規則を書く
-# - FortiGate の側にはトンネルの口の MTU・MSS の部品が無いので、MSS は Cisco の側の口で両方向に効かせる
+# - トンネルの口の MTU・MSS は、両端に同じ値が入る
 
 network-model:
   physical-layer:

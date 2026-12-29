@@ -638,7 +638,8 @@ VRF を定義します。ルートターゲット (`route-target-import`/`route-
 トンネルの口は `physical-layer/device/interface` には書かず、`tunnel[]` の `a`・`b` に名前とアドレスを書きます。その名前は、
 `layer3-interface-config` (ルーティングだけ。アドレスは書かない) とファイアウォールの `security/zone` から参照できます。`tunnel[]` に
 無い組は `address-pool` から /30 を順に切り出します。メンバーを足すと順番が変わることがあるので、運用に入る網では `tunnel[]` に書いて
-固定してください (例 `examples/sample_ipsec_cisco.yaml`・`examples/sample_ipsec_fortigate.yaml`)。`ipsec` の無いオーバーレイは、
+固定してください (例 `examples/sample_ipsec_cisco.yaml`・`examples/sample_ipsec_fortigate.yaml`)。
+アドレスが DHCP で変わる拠点は、外側の口の `layer3-interface-config` に `dhcp-client: true` と書くだけで、専用の葉はありません (例 `examples/sample_ipsec_dialup.yaml`)。`ipsec` の無いオーバーレイは、
 今までどおり構成図と一覧のためだけのものです。
 
 ### `management`
