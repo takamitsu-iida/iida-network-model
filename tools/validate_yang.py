@@ -10,6 +10,8 @@ Checks:
   - YANG 'when' conditions (e.g. access-vlan mandatory when l2-mode=access)
   - mandatory leaves (bgp/local-asn, fhr/action …)
   - design-note (iida-network-model-notes): where it may appear, intent, decided-on, change-id
+  - design-policy (iida-network-model-notes): theme, scope (the site / site type exists), choice, and
+    'expect' words that belong to the theme
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
   - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
   - evpn-vxlan (iida-network-evpn): VTEPs, BUM replication, L2 VNIs
@@ -119,6 +121,17 @@ DESIGN_NOTE_PARENTS = {
     "number-plan", "number-plan/policy", "number-plan/allocation",
 }
 DESIGN_NOTE_KEYS = {"intent", "decided-by", "decided-on", "change-id", "reference"}
+
+# design-policy (iida-network-model-notes): theme → the words of 'expect' that belong to it
+POLICY_EXPECT: dict[str, set[str]] = {
+    "gateway-stp": {"gateway-redundant", "root-aligned", "primary-split", "primary-single", "backup-root-set", "mode-mst", "mode-rapid-pvst"},
+    "vrf": {"vrf-isolated", "exchange-two-way", "shared-hub", "intra-vrf-full", "rd-unique"},
+    **{t: set() for t in ("purpose", "physical", "segment", "routing", "fabric", "wan", "ipsec", "sdwan", "edge-protection", "acl",
+                          "firewall", "nat", "qos", "management", "numbering")},
+}
+DESIGN_POLICY_KEYS = {"theme", "scope", "choice", "rationale", "alternative", "residual-risk", "expect", "reference"}
+# words that cannot hold at the same time
+POLICY_CONFLICT = ({"primary-split", "primary-single"}, {"mode-mst", "mode-rapid-pvst"}, {"vrf-isolated", "shared-hub"})
 
 
 # ── helper ────────────────────────────────────────────────────────────────────
@@ -2703,6 +2716,52 @@ class Validator:
             else:
                 self._walk_design_notes(v, sub, f"{path}.{k}")
 
+    # ── design policies (iida-network-model-notes) ──────────────────────────
+
+    def _validate_policies(self, items: Any, st: dict) -> None:
+        if not isinstance(items, list):
+            self.err("network-model.design-policy: must be a list")
+            return
+        known = {"type": {str(x.get("type-id")) for x in _list(st.get("site-type")) if isinstance(x, dict)},
+                 "site": {str(x.get("site-id")) for x in _list(st.get("site")) if isinstance(x, dict)}}
+        seen: set[tuple[str, str]] = set()
+        for i, x in enumerate(items):
+            p = f"network-model.design-policy[{i}]"
+            if not isinstance(x, dict):
+                self.err(f"{p}: must be a mapping, got {type(x).__name__}")
+                continue
+            for k in x:
+                if k not in DESIGN_POLICY_KEYS:
+                    self.err(f"{p}: unknown leaf {k!r}, expected one of {sorted(DESIGN_POLICY_KEYS)}")
+            theme, scope = str(x.get("theme") or ""), str(x.get("scope") or "")
+            if theme not in POLICY_EXPECT:
+                self.err(f"{p}.theme: unknown theme {theme!r}, expected one of {sorted(POLICY_EXPECT)}")
+            kind, _, ref = scope.partition(":")
+            if scope != "all" and (kind not in known or not ref):
+                self.err(f"{p}.scope: expected 'all', 'type:<type-id>' or 'site:<site-id>', got {scope!r}")
+            elif scope != "all" and ref not in known[kind]:
+                self.err(f"{p}.scope: {'site type' if kind == 'type' else 'site'} {ref!r} is not defined in sites")
+            if (theme, scope) in seen:
+                self.err(f"{p}: duplicate key ({theme}, {scope})")
+            seen.add((theme, scope))
+            if not isinstance(x.get("choice"), str) or not x["choice"].strip():
+                self.err(f"{p}.choice: missing (mandatory)")
+            for k in ("rationale", "residual-risk"):
+                if k in x and (not isinstance(x[k], str) or not x[k].strip()):
+                    self.err(f"{p}.{k}: expected a non-empty string")
+            for k in ("alternative", "reference", "expect"):
+                if k in x and (not isinstance(x[k], list) or not all(isinstance(r, str) and r.strip() for r in x[k])):
+                    self.err(f"{p}.{k}: expected a list of strings")
+            words = [str(w) for w in _list(x.get("expect"))]
+            for w in words:
+                if theme in POLICY_EXPECT and w not in POLICY_EXPECT[theme]:
+                    self.err(f"{p}.expect: {w!r} is not a word of the theme {theme!r}, expected one of {sorted(POLICY_EXPECT[theme])}")
+            if len(set(words)) != len(words):
+                self.err(f"{p}.expect: the same word twice")
+            for c in POLICY_CONFLICT:
+                if c <= set(words):
+                    self.err(f"{p}.expect: {' and '.join(sorted(c))} cannot hold at the same time")
+
     # ── maintenance plans (iida-network-maintenance) ────────────────────────
 
     def _validate_maintenance(self, mp: dict) -> None:
@@ -2780,6 +2839,8 @@ class Validator:
 
         self._collect_keys()
         nm = _dict(self.data["network-model"])
+        if "design-policy" in nm:
+            self._validate_policies(nm["design-policy"], _dict(nm.get("sites")))
 
         if "physical-layer" in nm:
             self._validate_physical(_dict(nm["physical-layer"]))

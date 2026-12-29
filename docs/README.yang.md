@@ -23,6 +23,7 @@
 ```
 network-model
 ├── design-note!                   # なぜこうしているかの記録 (主な要素のすべてに置ける。コンフィグには使わない)
+├── design-policy[]                # テーマごとの方針 (選んだ方式・理由・見送った案・残るリスク・期待。コンフィグには使わない)
 ├── physical-layer
 │   ├── device[]                   # ネットワーク機器リスト
 │   │   ├── (device-identification grouping)
@@ -126,6 +127,15 @@ module: iida-network-model
      |  +--rw decided-on?   string
      |  +--rw change-id?    string
      |  +--rw reference*    string
+     +--rw design-policy* [theme scope]
+     |  +--rw theme            enumeration
+     |  +--rw scope            string
+     |  +--rw choice           string
+     |  +--rw rationale?       string
+     |  +--rw alternative*     string
+     |  +--rw residual-risk?   string
+     |  +--rw expect*          enumeration
+     |  +--rw reference*       string
      +--rw physical-layer
      |  +--rw device* [device-id]
      |  |  +--rw design-note!
@@ -702,6 +712,38 @@ layer2-layer:
 
 例: `examples/sample_campus_cisco.yaml` (内容は架空)。
 
+### `design-policy` (テーマごとの方針)
+
+`design-note` は要素 1 つの「なぜ」です。`design-policy` は、要素をまたぐ「なぜ」(例: ゲートウェイの主をコア 2 台に分け、スパニングツリーのルートも同じ機器にそろえる) を、テーマと範囲ごとに 1 つ書きます (サブモジュール `iida-network-model-notes`)。**コンフィグの生成には使いません**。誰がいつ確かめたかはモデルに書きません (configbrain はお客様のリポジトリの `design-doc/confirmations.yaml` に置く)。
+
+| リーフ | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `theme` | `enumeration` | ✓ (キー) | テーマ: `purpose`・`physical`・`segment`・`gateway-stp`・`routing`・`vrf`・`fabric`・`wan`・`ipsec`・`sdwan`・`edge-protection`・`acl`・`firewall`・`nat`・`qos`・`management`・`numbering` |
+| `scope` | `string` | ✓ (キー) | 範囲: `all` / `type:<拠点の型>` / `site:<拠点>`。機器には一番狭いものが当てはまる |
+| `choice` | `string` | ✓ | 選んだ方式 |
+| `rationale` | `string` | — | 理由 |
+| `alternative` | `string` のリスト | — | 見送った案とその理由 |
+| `residual-risk` | `string` | — | 残るリスク |
+| `expect` | `enumeration` のリスト | — | 方針が成り立つときの設計の形。ツールが設計の値と突き合わせる |
+| `reference` | `string` のリスト | — | 理由の出どころ (`Q:<要件の ID>`・`CHG-…`・`design-note <場所>`・文書名) |
+
+`expect` の語 (テーマごと):
+
+| テーマ | 語 | 意味 |
+|---|---|---|
+| `gateway-stp` | `gateway-redundant` | どのゲートウェイも 2 台以上で冗長にする |
+| | `root-aligned` | ゲートウェイの主とスパニングツリーのルートを同じ機器にする |
+| | `primary-split` / `primary-single` | ゲートウェイの主を 2 台以上に分ける / 1 台に寄せる |
+| | `backup-root-set` | 次にルートになる機器を決めておく |
+| | `mode-mst` / `mode-rapid-pvst` | すべてのスイッチを MST / Rapid PVST で動かす |
+| `vrf` | `vrf-isolated` | どの VRF どうしも経路を交換しない |
+| | `exchange-two-way` | 経路を交換する VRF どうしは、互いに受け取る |
+| | `shared-hub` | 経路の交換は、共有の 1 つの VRF との間だけ |
+| | `intra-vrf-full` | 2 台以上に置く VRF は、その機器の間で自分の経路を受け取る |
+| | `rd-unique` | RD を機器・VRF ごとに違う値にする |
+
+`tools/validate_yang.py` は、知らないテーマ・語、テーマに合わない語、両立しない語 (`/` で並べた 2 つと、`vrf-isolated` と `shared-hub`)、設計書に無い拠点・型、同じキーの重なり、`choice` の無いものをエラーにします。例: `examples/sample_campus_mst.yaml` (内容は架空)。
+
 ### `sites` (拠点・拠点の型・地域・WAN の回線)
 
 数百の拠点がある企業網は、少数の標準の設計 (拠点の型) の繰り返しになっていることが多いです。`sites` は、どの拠点がどの型か、どの地域にあるか、どのキャリアの回線でつながっているかを持ち、構成図を段に分けて (型ごとの構想・地域と回線の広域・1 拠点・1 台の周り) 描くことと、一覧に使います (サブモジュール `iida-network-model-sites`)。**コンフィグの生成には使いません**。
@@ -735,6 +777,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29   | `design-policy` (テーマと範囲ごとの方針: `choice`・`rationale`・`alternative`・`residual-risk`・`expect`・`reference`) を `network-model` の直下に追加。コンフィグの生成には使わない。検証ツールに `_validate_policies`。例 `examples/sample_campus_mst.yaml` |
 | 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。OSPF の口ごとの認証 `layer3-interface-config/routing/ospf-authentication` (`type`・`key-id`・`auth-secret-ref`。鍵の値は書かない) と受動 `ospf-passive`、機器ごとの既定 `routing-config/ospf/passive-default`。ポートの保護に `loop-detection` (ループの検知。`interval-seconds`・`action`)。検証ツールに値の検査 |
 | 2026-12-28   | `sites/overlay` に `ipsec` (IKE・ESP の暗号の組、鍵の名前、DPD、トンネルの MTU・MSS、アドレスの元) と `tunnel` (両端の機器・アドレス・トンネルの口)。`layer3-interface-config` とゾーンの口がトンネルの口を参照できる。検証ツールに `_validate_ipsec`。例 `examples/sample_ipsec_cisco.yaml`・`sample_ipsec_fortigate.yaml` |
 | 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |

@@ -11,6 +11,7 @@
 # SVI は Vlan<番号> のインタフェースを device/interface に置き、layer3-interface-config でアドレスを設定する。
 #
 # design-note (iida-network-model-notes) は「なぜこうしているか」の記録で、コンフィグには入らない。
+# design-policy は、テーマごとの方針 (選んだ方式・理由・見送った案・残るリスクと、設計と突き合わせる期待 expect)。これも入らない。
 # この例の意図・決めた人・日付は架空のもの (書き方の見本)。
 
 network-model:
@@ -21,6 +22,15 @@ network-model:
     decided-by: "情報システム部 ネットワーク担当"
     decided-on: "2026-04-01"
     reference: ["本社 LAN 更改 基本設計書 第 1.2 版"]
+  design-policy:
+    - theme: gateway-stp
+      scope: all
+      choice: "コア 1 台をすべての VLAN のゲートウェイにし、スパニングツリー (MST) のルートも同じコアにする。"
+      rationale: "フロアが 2 つで通信量が少なく、コアの冗長化は次の更改まで行わないと決めたため。"
+      alternative: ["コアを 2 台にしてゲートウェイを冗長にする: 予算の都合で次の更改に送った。"]
+      residual-risk: "コアが止まると、A 棟の全端末が止まる。"
+      expect: [primary-single, root-aligned, mode-mst]
+      reference: ["本社 LAN 更改 基本設計書 第 1.2 版"]
   physical-layer:
     device:
       - device-id: "wan-rtr01"

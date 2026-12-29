@@ -20,7 +20,11 @@ submodule iida-network-model-notes {
      interfaces, connections, VLANs, L2/L3 interface settings, link
      aggregation, subnets, VRFs, static routes, first-hop redundancy, route
      policies, routing processes, BGP sessions, management, services) and by
-     the independent modules (acl, qos, nat, srv6).";
+     the independent modules (acl, qos, nat, srv6).
+
+     A design policy (list design-policy, directly under network-model) records
+     the reason of a whole theme (e.g., gateway redundancy and spanning tree)
+     for a scope, and what the design must look like for it to hold.";
 
   // ===========================================================================
   // Design note
@@ -70,6 +74,166 @@ submodule iida-network-model-notes {
         description
           "Documents the reason comes from (requirement document, design review
            minutes, the customer's policy), by name or URL.";
+      }
+    }
+  }
+
+  // ===========================================================================
+  // Design policy (one per theme and scope)
+  // ===========================================================================
+  grouping design-policies {
+    list design-policy {
+      key "theme scope";
+      description
+        "The policy of the design per theme: what was chosen, why, what was
+         rejected and which risk remains. A design-note explains one element;
+         a design-policy explains how the elements of a theme fit together.
+         Documentation only: never used to generate configuration.
+
+         Who confirmed a policy, and against which state of the design, is
+         recorded outside the model (configbrain keeps it in the customer
+         repository, design-doc/confirmations.yaml).";
+
+      leaf theme {
+        type enumeration {
+          enum purpose {
+            description "Purpose, scope and overall structure.";
+          }
+          enum physical {
+            description "Devices and connections.";
+          }
+          enum segment {
+            description "How the network is segmented (VLANs, subnets, ports).";
+          }
+          enum gateway-stp {
+            description "Gateway redundancy and spanning tree.";
+          }
+          enum routing {
+            description "Routing.";
+          }
+          enum vrf {
+            description "VRFs and the connection between sites (L3VPN, SRv6).";
+          }
+          enum fabric {
+            description "EVPN VXLAN.";
+          }
+          enum wan {
+            description "WAN circuits of the sites.";
+          }
+          enum ipsec {
+            description "Site-to-site VPN (IPsec).";
+          }
+          enum sdwan {
+            description "SD-WAN.";
+          }
+          enum edge-protection {
+            description "Protection of the access ports.";
+          }
+          enum acl {
+            description "Access control on switches and routers.";
+          }
+          enum firewall {
+            description "Firewall.";
+          }
+          enum nat {
+            description "Address translation.";
+          }
+          enum qos {
+            description "QoS.";
+          }
+          enum management {
+            description "Device management and monitoring.";
+          }
+          enum numbering {
+            description "Address and number policies.";
+          }
+        }
+        description "The theme (the section of the design document).";
+      }
+
+      leaf scope {
+        type string {
+          pattern 'all|(type|site):.+';
+          length "1..256";
+        }
+        description
+          "Where the policy applies: 'all', 'type:<sites/site-type/type-id>'
+           or 'site:<sites/site/site-id>'. The narrowest one governs a device
+           (site, then type, then all).";
+      }
+
+      leaf choice {
+        type string { length "1..4096"; }
+        mandatory true;
+        description "What was chosen.";
+      }
+
+      leaf rationale {
+        type string { length "1..4096"; }
+        description
+          "Why it was chosen: the requirement, constraint or decision.";
+      }
+
+      leaf-list alternative {
+        type string { length "1..2048"; }
+        description "Options that were rejected, each with the reason.";
+      }
+
+      leaf residual-risk {
+        type string { length "1..4096"; }
+        description "The risk that remains with this choice.";
+      }
+
+      leaf-list expect {
+        type enumeration {
+          enum gateway-redundant {
+            description "gateway-stp: every gateway has two or more devices.";
+          }
+          enum root-aligned {
+            description "gateway-stp: the active gateway and the spanning-tree root of a VLAN are the same device.";
+          }
+          enum primary-split {
+            description "gateway-stp: the active gateways are divided over two or more devices.";
+          }
+          enum primary-single {
+            description "gateway-stp: the active gateways are all on one device.";
+          }
+          enum backup-root-set {
+            description "gateway-stp: the device that becomes the root next is decided by the design.";
+          }
+          enum mode-mst {
+            description "gateway-stp: every switch runs MST.";
+          }
+          enum mode-rapid-pvst {
+            description "gateway-stp: every switch runs Rapid PVST.";
+          }
+          enum vrf-isolated {
+            description "vrf: no VRF receives the routes of another VRF.";
+          }
+          enum exchange-two-way {
+            description "vrf: VRFs that exchange routes do so in both directions.";
+          }
+          enum shared-hub {
+            description "vrf: VRFs exchange routes only with one shared VRF.";
+          }
+          enum intra-vrf-full {
+            description "vrf: a VRF on two or more devices receives its own routes between them.";
+          }
+          enum rd-unique {
+            description "vrf: the route distinguisher differs per device and per VRF.";
+          }
+        }
+        description
+          "What the design must look like for the policy to hold. Tools compare
+           it with the values of the model. Each word belongs to one theme (the
+           description names it).";
+      }
+
+      leaf-list reference {
+        type string { length "1..512"; }
+        description
+          "Where the reason comes from: a requirement (Q:<id>), a change
+           (CHG-YYYY-NNNN), a design-note, or a document by name or URL.";
       }
     }
   }

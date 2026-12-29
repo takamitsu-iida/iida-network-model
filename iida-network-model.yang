@@ -30,7 +30,11 @@ module iida-network-model {
                  ospf-authentication (type, key-id, the key by name) and
                  ospf-passive, routing-config/ospf/passive-default, and
                  loop-detection (interval-seconds, action) in the
-                 port-protection settings. New nodes only.";
+                 port-protection settings.
+                 Add network-model/design-policy (notes submodule): the policy
+                 per theme and scope (choice, rationale, alternative,
+                 residual-risk, expect, reference). Documentation only: never
+                 used to generate configuration. New nodes only.";
   }
   revision "2026-12-28" {
     description "Add sites/overlay/ipsec (site-to-site IPsec: IKEv2 and ESP
@@ -182,6 +186,7 @@ module iida-network-model {
   container network-model {
     description "Top-level container for the entire network configuration.";
     uses design-note;
+    uses design-policies;
     uses physical-layer-group;
     uses layer2-layer-group;
     uses layer3-layer-group;
