@@ -365,6 +365,8 @@ module: iida-network-model
      |  |  |  |  +--rw keepalive-seconds? uint16
      |  |  |  |  +--rw hold-seconds?      uint16
      |  |  |  |  +--rw bfd?               boolean
+     |  |  |  |  +--rw update-source?     string
+     |  |  |  |  +--rw ebgp-multihop?     uint8
      |  |  |  |  +--rw import-policy?   -> ../../../../route-policy/name
      |  |  |  |  +--rw export-policy?   -> ../../../../route-policy/name
      |  |  |  +--rw neighbor* [neighbor-address]
@@ -382,7 +384,8 @@ module: iida-network-model
      |  |  |  |  +--rw keepalive-seconds?    uint16
      |  |  |  |  +--rw hold-seconds?         uint16
      |  |  |  |  +--rw bfd?                  boolean
-     |  |  |  |  +--rw update-source?      string
+     |  |  |  |  +--rw update-source?        string
+     |  |  |  |  +--rw ebgp-multihop?        uint8
      |  |  |  |  +--rw route-reflector-client?   boolean
      |  |  |  |  +--rw address-family*     enumeration
      |  |  |  |  +--rw import-policy?      -> ../../../../route-policy/name
@@ -726,7 +729,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。検証ツールに値の検査 |
+| 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。検証ツールに値の検査 |
 | 2026-12-28   | `sites/overlay` に `ipsec` (IKE・ESP の暗号の組、鍵の名前、DPD、トンネルの MTU・MSS、アドレスの元) と `tunnel` (両端の機器・アドレス・トンネルの口)。`layer3-interface-config` とゾーンの口がトンネルの口を参照できる。検証ツールに `_validate_ipsec`。例 `examples/sample_ipsec_cisco.yaml`・`sample_ipsec_fortigate.yaml` |
 | 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |
 | 2026-12-23   | `layer3-interface-config/ipv6-ra-suppress` (periodic / all。IPv6 のアドレスのある口でルータの広告 (RA) を止める。書かなければ機器の既定)。検証ツールに値の検査 |

@@ -277,6 +277,10 @@ class Validator:
             self.err(f"{p}.auth-secret-ref: write the name of the secret (letters, digits and _, up to 64), not its value")
         if "bfd" in x:
             self.chk_bool(x["bfd"], f"{p}.bfd")
+        if "update-source" in x:
+            self.chk_pattern(str(x["update-source"]), RE_IF_ID, f"{p}.update-source")
+        if "ebgp-multihop" in x:
+            self.chk_uint(x["ebgp-multihop"], 2, 255, f"{p}.ebgp-multihop")
         ka, hold = x.get("keepalive-seconds"), x.get("hold-seconds")
         if (ka is None) != (hold is None):
             self.err(f"{p}: write both keepalive-seconds and hold-seconds")
@@ -1068,8 +1072,6 @@ class Validator:
                             self.chk_policy_ref(nb[leaf], f"{np_}.{leaf}")
                     for af in _list(nb.get("address-family")):
                         self.chk_enum(af, BGP_AF, f"{np_}.address-family[]")
-                    if "update-source" in nb:
-                        self.chk_pattern(str(nb["update-source"]), RE_IF_ID, f"{np_}.update-source")
                     if "route-reflector-client" in nb and not isinstance(nb["route-reflector-client"], bool):
                         self.err(f"{np_}.route-reflector-client: expected boolean")
                 seen_bv: set[str] = set()

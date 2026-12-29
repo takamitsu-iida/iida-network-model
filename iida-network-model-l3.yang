@@ -81,6 +81,22 @@ submodule iida-network-model-l3 {
          toward the neighbor needs layer3-interface-config/bfd, and so does
          the other end.";
     }
+    leaf update-source {
+      type string {
+        pattern '[a-zA-Z0-9_./-]+';
+      }
+      description
+        "Interface whose address sources the BGP session (e.g. Loopback0
+         between loopbacks). The other end writes that address as its
+         neighbor.";
+    }
+    leaf ebgp-multihop {
+      type uint8 { range "2..255"; }
+      description
+        "Allows an eBGP neighbor that is not on a connected subnet (e.g. a
+         loopback): the largest number of hops. Not for iBGP. Some platforms
+         only have on/off and ignore the number.";
+    }
   }
 
   // ===========================================================================
@@ -677,14 +693,6 @@ submodule iida-network-model-l3 {
               description "Neighbor description.";
             }
             uses bgp-session-options;
-            leaf update-source {
-              type string {
-                pattern '[a-zA-Z0-9_./-]+';
-              }
-              description
-                "Interface whose address sources the BGP session
-                 (e.g. Loopback0 for iBGP between loopbacks).";
-            }
             leaf route-reflector-client {
               type boolean;
               description

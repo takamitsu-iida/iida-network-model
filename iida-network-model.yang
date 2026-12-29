@@ -23,7 +23,8 @@ module iida-network-model {
   revision "2026-12-29" {
     description "Add the options of a BGP session to routing-config/bgp
                  peer-group and neighbor: auth-secret-ref (TCP MD5, the key
-                 by name), keepalive-seconds / hold-seconds, bfd. Add
+                 by name), keepalive-seconds / hold-seconds, bfd, ebgp-multihop,
+                 and update-source on a peer-group too. Add
                  layer3-interface-config/bfd (min-tx-ms, min-rx-ms,
                  multiplier). New nodes only.";
   }
