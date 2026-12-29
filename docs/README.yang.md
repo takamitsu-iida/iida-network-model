@@ -275,6 +275,11 @@ module: iida-network-model
      |  |  |  +--rw multiplier?   uint8
      |  |  +--rw routing
      |  |     +--rw ospf-area?           string
+     |  |     +--rw ospf-passive?        boolean
+     |  |     +--rw ospf-authentication!
+     |  |     |  +--rw type?              enumeration
+     |  |     |  +--rw key-id             uint8
+     |  |     |  +--rw auth-secret-ref    string
      |  |     +--rw isis-enabled?        boolean
      |  |     +--rw isis-network-type?   enumeration
      |  |     +--rw isis-circuit-type?   enumeration
@@ -396,6 +401,7 @@ module: iida-network-model
      |  |  |     +--rw redistribute-connected?   boolean
      |  |  +--rw ospf!
      |  |  |  +--rw process-id?   string
+     |  |  |  +--rw passive-default?   boolean
      |  |  |  +--rw area* [area-id]
      |  |  |     +--rw design-note!
      |  |  |     |  +--rw intent        string
@@ -640,7 +646,7 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 ### `layer3-layer/routing-config`
 
-デバイス単位の BGP・OSPF・IS-IS 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。L3VPN は `neighbor/address-family` の `vpnv4-unicast`/`vpnv6-unicast` と、VRF ごとのアドレスファミリー `bgp/vrf` で書きます。セッションの認証 (`auth-secret-ref` = TCP MD5 の鍵の名前。値は書かない)・タイマー (`keepalive-seconds`・`hold-seconds`。両方書く)・BFD (`bfd: true`) は、ピアグループ (メンバー全部に効く) かネイバー (ネイバーの値が勝つ) に書きます。BFD を使う口には `layer3-interface-config/bfd` (送受信の間隔と回数。既定の値なら `bfd: {}`) も書きます。IS-IS は `isis` (NET 必須) に置き、参加するインタフェースは `layer3-interface-config/routing/isis-enabled` で指定します。SRv6 (独立モジュール `iida-network-srv6`) は `routing-config/srv6` に augment され、ロケーターと、IS-IS・BGP がそれぞれ使うロケーターを持ちます (例 `examples/sample_srv6_lab.yaml`)。
+デバイス単位の BGP・OSPF・IS-IS 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。L3VPN は `neighbor/address-family` の `vpnv4-unicast`/`vpnv6-unicast` と、VRF ごとのアドレスファミリー `bgp/vrf` で書きます。OSPF の口ごとの認証と受動は `layer3-interface-config/routing` の `ospf-authentication`・`ospf-passive` に書き、`ospf/passive-default: true` にすると、`ospf-passive: false` の口だけが隣接を作ります。セッションの認証 (`auth-secret-ref` = TCP MD5 の鍵の名前。値は書かない)・タイマー (`keepalive-seconds`・`hold-seconds`。両方書く)・BFD (`bfd: true`) は、ピアグループ (メンバー全部に効く) かネイバー (ネイバーの値が勝つ) に書きます。BFD を使う口には `layer3-interface-config/bfd` (送受信の間隔と回数。既定の値なら `bfd: {}`) も書きます。IS-IS は `isis` (NET 必須) に置き、参加するインタフェースは `layer3-interface-config/routing/isis-enabled` で指定します。SRv6 (独立モジュール `iida-network-srv6`) は `routing-config/srv6` に augment され、ロケーターと、IS-IS・BGP がそれぞれ使うロケーターを持ちます (例 `examples/sample_srv6_lab.yaml`)。
 
 ### `layer3-layer/vrf`
 
@@ -729,7 +735,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。検証ツールに値の検査 |
+| 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。OSPF の口ごとの認証 `layer3-interface-config/routing/ospf-authentication` (`type`・`key-id`・`auth-secret-ref`。鍵の値は書かない) と受動 `ospf-passive`、機器ごとの既定 `routing-config/ospf/passive-default`。ポートの保護に `loop-detection` (ループの検知。`interval-seconds`・`action`)。検証ツールに値の検査 |
 | 2026-12-28   | `sites/overlay` に `ipsec` (IKE・ESP の暗号の組、鍵の名前、DPD、トンネルの MTU・MSS、アドレスの元) と `tunnel` (両端の機器・アドレス・トンネルの口)。`layer3-interface-config` とゾーンの口がトンネルの口を参照できる。検証ツールに `_validate_ipsec`。例 `examples/sample_ipsec_cisco.yaml`・`sample_ipsec_fortigate.yaml` |
 | 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |
 | 2026-12-23   | `layer3-interface-config/ipv6-ra-suppress` (periodic / all。IPv6 のアドレスのある口でルータの広告 (RA) を止める。書かなければ機器の既定)。検証ツールに値の検査 |

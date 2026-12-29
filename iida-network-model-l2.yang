@@ -123,6 +123,32 @@ submodule iida-network-model-l2 {
       type udld-port-mode;
       description "UDLD on the port (members of a port-channel).";
     }
+    container loop-detection {
+      presence "Loops behind the port are detected.";
+      description
+        "Loop detection by probe frames on an access port: finds a loop behind
+         the port (an unmanaged switch, a cable between two outlets) that
+         spanning tree does not see because BPDUs do not come back.";
+      leaf enabled {
+        type boolean;
+        default true;
+        description "false = no loop detection (to turn off the role's setting on one port).";
+      }
+      leaf interval-seconds {
+        type uint8 { range "1..10"; }
+        default "5";
+        units "seconds";
+        description "Interval of the probe frames.";
+      }
+      leaf action {
+        type enumeration {
+          enum "disable-port" { description "Disable a port of the loop."; }
+          enum "log" { description "Only record it in the log."; }
+        }
+        default "disable-port";
+        description "Action when a loop is found.";
+      }
+    }
     leaf trust {
       type boolean;
       description

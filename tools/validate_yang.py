@@ -45,7 +45,8 @@ STP_MODE = {"rapid-pvst","pvst","mst"}
 VTP_MODE     = {"transparent","off"}
 PROT_PROFILE = {"edge","uplink","none"}
 PROT_KEYS    = {"storm-control","port-security","ip-source-guard","ipv6-ra-guard","dot1x","auto-qos-voip","poe",
-                "udld","trust"}
+                "udld","loop-detection","trust"}
+OSPF_AUTH    = {"md5","hmac-sha-256"}
 UDLD_PORT    = {"normal","aggressive","none"}
 UDLD_GLOBAL  = {"enable","aggressive","none"}
 RE_POLICY_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -293,9 +294,43 @@ class Validator:
             elif isinstance(ka, int) and isinstance(hold, int) and ka and hold and ka >= hold:
                 self.err(f"{p}: keepalive-seconds {ka} must be shorter than hold-seconds {hold}")
 
+    def chk_ospf_interface(self, r: dict, p: str) -> None:
+        """OSPF options of an interface (layer3-interface-config/routing)."""
+        for k in ("ospf-passive", "ospf-authentication"):
+            if k in r and r.get("ospf-area") is None:
+                self.err(f"{p}.{k}: needs ospf-area on the same interface")
+        if "ospf-passive" in r:
+            self.chk_bool(r["ospf-passive"], f"{p}.ospf-passive")
+        if "ospf-authentication" in r:
+            a, q = r["ospf-authentication"], f"{p}.ospf-authentication"
+            if not isinstance(a, dict):
+                self.err(f"{q}: must be a mapping")
+                return
+            self.chk_keys(a, {"type", "key-id", "auth-secret-ref"}, q)
+            if "type" in a:
+                self.chk_enum(a["type"], OSPF_AUTH, f"{q}.type")
+            if "key-id" not in a:
+                self.err(f"{q}: 'key-id' is mandatory")
+            else:
+                self.chk_uint(a["key-id"], 1, 255, f"{q}.key-id")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", str(a.get("auth-secret-ref") or "")):
+                self.err(f"{q}.auth-secret-ref: write the name of the secret (letters, digits and _, up to 64), not its value")
+
     def chk_prot_settings(self, x: dict, p: str) -> None:
         """Port protection settings (grouping port-protection-settings)."""
         self.chk_keys(x, PROT_KEYS, p)
+        if "loop-detection" in x:
+            ld, q = x["loop-detection"], f"{p}.loop-detection"
+            if not isinstance(ld, dict):
+                self.err(f"{q}: must be a mapping")
+            else:
+                self.chk_keys(ld, {"enabled", "interval-seconds", "action"}, q)
+                if "enabled" in ld:
+                    self.chk_bool(ld["enabled"], f"{q}.enabled")
+                if "interval-seconds" in ld:
+                    self.chk_uint(ld["interval-seconds"], 1, 10, f"{q}.interval-seconds")
+                if "action" in ld:
+                    self.chk_enum(ld["action"], {"disable-port", "log"}, f"{q}.action")
         for k in ("ip-source-guard", "ipv6-ra-guard", "dot1x", "auto-qos-voip", "trust"):
             if k in x:
                 self.chk_bool(x[k], f"{p}.{k}")
@@ -830,6 +865,7 @@ class Validator:
             if "vrf" in l3if and l3if["vrf"] not in self.vrf_names:
                 self.err(f"{p}.vrf: leafref to unknown vrf {l3if['vrf']!r}")
             rt_ = _dict(l3if.get("routing"))
+            self.chk_ospf_interface(rt_, f"{p}.routing")
             if "isis-network-type" in rt_:
                 self.chk_enum(rt_["isis-network-type"], ISIS_NETTYPE, f"{p}.routing.isis-network-type")
             if "isis-metric" in rt_:
@@ -1111,6 +1147,8 @@ class Validator:
 
             ospf = _dict(rc.get("ospf"))
             if ospf:
+                if "passive-default" in ospf:
+                    self.chk_bool(ospf["passive-default"], f"{p}.ospf.passive-default")
                 for j, area in enumerate(_list(ospf.get("area"))):
                     ap = f"{p}.ospf.area[{j}]"
                     if "area-id" not in area:
