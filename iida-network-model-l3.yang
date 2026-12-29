@@ -41,6 +41,48 @@ submodule iida-network-model-l3 {
        e.g. 49.0001.0000.0000.0001.00.";
   }
 
+  grouping bgp-session-options {
+    description
+      "Options of a BGP session: authentication, timers and BFD. Written on a
+       peer group they apply to all of its members; a value written on the
+       neighbor itself wins.";
+    leaf auth-secret-ref {
+      type string {
+        pattern '[A-Za-z_][A-Za-z0-9_]*';
+        length "1..64";
+      }
+      description
+        "Name of the key of the TCP MD5 authentication (RFC 2385) of the
+         session. The value is never written in the model. Both ends use the
+         same key. Absent means no authentication.";
+    }
+    leaf keepalive-seconds {
+      type uint16 { range "0..21845"; }
+      units "seconds";
+      must "../hold-seconds" { error-message "keepalive-seconds needs hold-seconds."; }
+      description
+        "Interval between keepalive messages. Absent means the device default
+         (usually 60).";
+    }
+    leaf hold-seconds {
+      type uint16 { range "0 | 3..65535"; }
+      units "seconds";
+      must "../keepalive-seconds" { error-message "hold-seconds needs keepalive-seconds."; }
+      description
+        "The session goes down when nothing is received for this long. The two
+         ends use the smaller of their values. Usually three times the
+         keepalive interval. Absent means the device default (usually 180).";
+    }
+    leaf bfd {
+      type boolean;
+      description
+        "true: BFD detects the failure of the path to the neighbor and brings
+         the session down, without waiting for the hold time. The interface
+         toward the neighbor needs layer3-interface-config/bfd, and so does
+         the other end.";
+    }
+  }
+
   // ===========================================================================
   // Layer 3
   // ===========================================================================
@@ -225,6 +267,31 @@ submodule iida-network-model-l3 {
              same value at both ends of a link (routing protocols compare
              it). IPv4 only. Absent means the interface default (1500 on
              Ethernet).";
+        }
+        container bfd {
+          presence "BFD runs on this interface.";
+          description
+            "Bidirectional Forwarding Detection on this interface. The routing
+             protocols that use it say so themselves (e.g. bgp/neighbor/bfd).
+             A failure is detected in about the slower of the two ends'
+             intervals times the multiplier.";
+          leaf min-tx-ms {
+            type uint32 { range "50..60000"; }
+            units "milliseconds";
+            default "300";
+            description "Interval at which this device wants to send BFD packets.";
+          }
+          leaf min-rx-ms {
+            type uint32 { range "50..60000"; }
+            units "milliseconds";
+            default "300";
+            description "Shortest interval at which this device accepts BFD packets.";
+          }
+          leaf multiplier {
+            type uint8 { range "3..50"; }
+            default "3";
+            description "Number of missed packets after which the path is down.";
+          }
         }
         container dhcp-server {
           presence "The device serves DHCP on this interface's IPv4 subnet.";
@@ -573,6 +640,7 @@ submodule iida-network-model-l3 {
               type uint32;
               description "Remote ASN for members (omit for internal/iBGP).";
             }
+            uses bgp-session-options;
             leaf import-policy {
               type leafref {
                 path "../../../../route-policy/name";
@@ -608,6 +676,7 @@ submodule iida-network-model-l3 {
               type string;
               description "Neighbor description.";
             }
+            uses bgp-session-options;
             leaf update-source {
               type string {
                 pattern '[a-zA-Z0-9_./-]+';

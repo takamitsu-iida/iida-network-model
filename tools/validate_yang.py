@@ -271,6 +271,24 @@ class Validator:
         if not isinstance(val, bool):
             self.err(f"{path}: expected boolean, got {val!r}")
 
+    def chk_bgp_session(self, x: dict, p: str) -> None:
+        """BGP session options (grouping bgp-session-options): of a peer group or a neighbor."""
+        if "auth-secret-ref" in x and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", str(x["auth-secret-ref"])):
+            self.err(f"{p}.auth-secret-ref: write the name of the secret (letters, digits and _, up to 64), not its value")
+        if "bfd" in x:
+            self.chk_bool(x["bfd"], f"{p}.bfd")
+        ka, hold = x.get("keepalive-seconds"), x.get("hold-seconds")
+        if (ka is None) != (hold is None):
+            self.err(f"{p}: write both keepalive-seconds and hold-seconds")
+        if ka is not None:
+            self.chk_uint(ka, 0, 21845, f"{p}.keepalive-seconds")
+        if hold is not None:
+            self.chk_uint(hold, 0, 65535, f"{p}.hold-seconds")
+            if hold in (1, 2):
+                self.err(f"{p}.hold-seconds: {hold} is not allowed (0 or 3..65535)")
+            elif isinstance(ka, int) and isinstance(hold, int) and ka and hold and ka >= hold:
+                self.err(f"{p}: keepalive-seconds {ka} must be shorter than hold-seconds {hold}")
+
     def chk_prot_settings(self, x: dict, p: str) -> None:
         """Port protection settings (grouping port-protection-settings)."""
         self.chk_keys(x, PROT_KEYS, p)
@@ -841,6 +859,15 @@ class Validator:
                 self.chk_uint(l3if["tcp-mss"], 500, 1460, f"{p}.tcp-mss")
             if "ip-mtu" in l3if:
                 self.chk_uint(l3if["ip-mtu"], 68, 9216, f"{p}.ip-mtu")
+            if "bfd" in l3if:
+                b = l3if["bfd"]
+                if b is not None and not isinstance(b, dict):
+                    self.err(f"{p}.bfd: must be a container (min-tx-ms, min-rx-ms, multiplier; {{}} for the defaults)")
+                b = _dict(b)
+                self.chk_keys(b, {"min-tx-ms", "min-rx-ms", "multiplier"}, f"{p}.bfd")
+                for k, lo, hi in (("min-tx-ms", 50, 60000), ("min-rx-ms", 50, 60000), ("multiplier", 3, 50)):
+                    if k in b:
+                        self.chk_uint(b[k], lo, hi, f"{p}.bfd.{k}")
             mga = _list(l3if.get("management-access"))
             for j, x in enumerate(mga):
                 self.chk_enum(x, MGMT_ACCESS, f"{p}.management-access[{j}]")
@@ -1021,6 +1048,7 @@ class Validator:
                 pg_names = {pg["name"] for pg in _list(bgp.get("peer-group")) if pg.get("name")}
                 for j, pg in enumerate(_list(bgp.get("peer-group"))):
                     pgp = f"{p}.bgp.peer-group[{j}]"
+                    self.chk_bgp_session(pg, pgp)
                     for leaf in ("import-policy", "export-policy"):
                         if leaf in pg:
                             self.chk_policy_ref(pg[leaf], f"{pgp}.{leaf}")
@@ -1032,6 +1060,7 @@ class Validator:
                     else:
                         self.chk_ip_address(nbaddr, f"{np_}.neighbor-address")
                         np_ = f"{p}.bgp.neighbor[{nbaddr}]"
+                    self.chk_bgp_session(nb, np_)
                     if "peer-group" in nb and nb["peer-group"] not in pg_names:
                         self.err(f"{np_}.peer-group: leafref to unknown peer-group {nb['peer-group']!r}")
                     for leaf in ("import-policy", "export-policy"):
