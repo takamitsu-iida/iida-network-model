@@ -9,6 +9,9 @@ submodule iida-network-model-l3 {
   import ietf-inet-types {
     prefix "inet";
   }
+  import ietf-yang-types {
+    prefix "yang";
+  }
 
   description
     "Layer 3 definitions: IP subnets, interface addressing, VRFs, static
@@ -185,6 +188,14 @@ submodule iida-network-model-l3 {
           default "true";
           description "If IP routing is enabled on this interface.";
         }
+        leaf encapsulation-vlan-id {
+          type uint16 { range "1..4094"; }
+          description
+            "This interface is a routed subinterface (interface-id like
+             GigabitEthernet1/0/1.10) that receives and sends the frames of
+             this IEEE 802.1Q VLAN on its parent port. The subinterface is
+             also listed in physical-layer/device/interface.";
+        }
         leaf-list dhcp-relay-address {
           type inet:ip-address;
           ordered-by user;
@@ -337,6 +348,20 @@ submodule iida-network-model-l3 {
             description "Lease time in days.";
           }
         }
+        container multicast {
+          description
+            "IPv4 multicast on this interface. The device also needs
+             routing-config/multicast.";
+          leaf pim-sparse-mode {
+            type boolean;
+            default "false";
+            description "true = PIM sparse mode runs on this interface (IGMP comes with it).";
+          }
+          leaf igmp-version {
+            type uint8 { range "1..3"; }
+            description "IGMP version towards the receivers. Absent = the device default (2 on most platforms).";
+          }
+        }
         container routing {
           description "Layer 3 routing settings for the interface (IPv4/IPv6).";
           leaf ospf-area {
@@ -409,6 +434,30 @@ submodule iida-network-model-l3 {
             }
             description "IS-IS wide metric of this interface (default: the device's default).";
           }
+        }
+      }
+
+      list static-arp {
+        key "device-id ip-address";
+        uses design-note;
+        description
+          "Static ARP entries: the MAC address of an IPv4 neighbor that does
+           not answer ARP, or whose entry must not change. The interface is the
+           one whose subnet holds the address.";
+        leaf device-id {
+          type leafref {
+            path "../../../physical-layer/device/device-id";
+          }
+          description "The device.";
+        }
+        leaf ip-address {
+          type inet:ipv4-address;
+          description "Address of the neighbor.";
+        }
+        leaf mac-address {
+          type yang:mac-address;
+          mandatory true;
+          description "MAC address of the neighbor (00:50:56:00:00:01).";
         }
       }
 
@@ -815,6 +864,29 @@ submodule iida-network-model-l3 {
           }
         }
 
+        container multicast {
+          presence "IPv4 multicast routing is enabled on this device.";
+          description
+            "IPv4 multicast routing. The interfaces that run PIM are written in
+             layer3-interface-config/multicast.";
+          list rendezvous-point {
+            key "address";
+            description
+              "Static rendezvous points (RP) of PIM sparse mode. All the
+               routers need the same ones.";
+            leaf address {
+              type inet:ipv4-address;
+              description "Address of the RP (usually a loopback, advertised by the unicast routing).";
+            }
+            leaf group-acl {
+              type string { length "1..64"; }
+              description
+                "ACL (acl/acl-set name) of the groups this RP serves. Absent =
+                 every group.";
+            }
+          }
+        }
+
         container ospf {
           presence "OSPF is enabled on this device.";
           description "OSPFv2/v3 configuration for this device.";
@@ -828,6 +900,20 @@ submodule iida-network-model-l3 {
             description
               "true = every OSPF interface of this device is passive unless its
                layer3-interface-config/routing/ospf-passive is false.";
+          }
+          container max-metric {
+            presence "The router LSA is sent with the maximum metric.";
+            description
+              "Stub router advertisement (RFC 6987): the other routers avoid
+               the paths through this device, for example before maintenance or
+               while BGP converges after a restart.";
+            leaf on-startup-seconds {
+              type uint32 { range "5..86400"; }
+              units "seconds";
+              description
+                "Only for this time after a restart. Absent = always, until the
+                 setting is removed.";
+            }
           }
           list area {
             key "area-id";

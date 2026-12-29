@@ -1,0 +1,57 @@
+# ミラー・MTU・静的な ARP・サブインタフェース・マルチキャスト・max-metric・ログの時刻・管理ポートの先のサーバの書き方 (2026-12-30)
+network-model:
+  physical-layer:
+    device:
+      - device-id: sw01
+        device-type: switch
+        vendor: Cisco
+        model: C9300-48P
+        os-version: "26.1.1"
+        system-mtu-bytes: 9198
+        mirror-session:
+          - {session-id: 1, source: [{interface-id: GigabitEthernet1/0/10, direction: both}], destination-interface: GigabitEthernet1/0/47}
+        interface:
+          - {interface-id: GigabitEthernet1/0/1, port-type: ethernet-fiber, mtu-bytes: 1600}
+          - {interface-id: GigabitEthernet1/0/1.10, port-type: other}
+          - {interface-id: GigabitEthernet1/0/10, port-type: ethernet-copper}
+          - {interface-id: GigabitEthernet1/0/47, port-type: ethernet-copper}
+          - {interface-id: GigabitEthernet0/0, port-type: ethernet-copper}
+          - {interface-id: Vlan10, port-type: other}
+  layer2-layer:
+    vlan: [{vlan-id: 10, name: USERS}]
+    multicast-snooping:
+      mld-snooping: true
+      igmp-querier: [{device-id: sw01, vlan-id: 10, source-address: 10.1.10.1}]
+    layer2-interface-config:
+      - {device-id: sw01, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: sw01, interface-id: GigabitEthernet1/0/10, l2-mode: access, access-vlan: 10}
+  layer3-layer:
+    static-arp:
+      - {device-id: sw01, ip-address: 10.1.10.50, mac-address: "00:50:56:00:00:01"}
+    layer3-interface-config:
+      - device-id: sw01
+        interface-id: Vlan10
+        addresses: [{ip-address: 10.1.10.1, prefix-length: 24}]
+        multicast: {pim-sparse-mode: true, igmp-version: 3}
+        routing: {ospf-area: "0"}
+      - device-id: sw01
+        interface-id: GigabitEthernet1/0/1.10
+        encapsulation-vlan-id: 110
+        addresses: [{ip-address: 10.1.110.1, prefix-length: 24}]
+        routing: {ospf-area: "0"}
+    routing-config:
+      - device-id: sw01
+        router-id: 10.0.0.1
+        ospf:
+          process-id: "1"
+          area: [{area-id: "0"}]
+          max-metric: {on-startup-seconds: 300}
+        multicast: {rendezvous-point: [{address: 10.0.0.1}]}
+  management:
+    baseline: {log-timestamps: true}
+    device-management:
+      - device-id: sw01
+        out-of-band: {enabled: true, interface-id: GigabitEthernet0/0, ip-address: 192.168.100.11, prefix-length: 24, gateway: 192.168.100.1}
+  services:
+    ntp: {server: [{address: 192.168.200.10, via-out-of-band: true}]}
+    syslog: {severity: informational, server: [{address: 192.168.200.20, via-out-of-band: true}]}

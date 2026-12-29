@@ -167,6 +167,13 @@ module: iida-network-model
      |  |  +--rw zone?                   string
      |  |  +--rw syslog-min-severity?    enumeration
      |  |  +--rw node-monitor-enabled?   boolean
+     |  |  +--rw system-mtu-bytes?       uint16
+     |  |  +--rw mirror-session* [session-id]
+     |  |  |  +--rw session-id               uint8
+     |  |  |  +--rw source* [interface-id]
+     |  |  |  |  +--rw interface-id    -> ../../../interface/interface-id
+     |  |  |  |  +--rw direction?      enumeration
+     |  |  |  +--rw destination-interface    -> ../../interface/interface-id
      |  |  +--rw interface* [interface-id]
      |  |     +--rw design-note!
      |  |     |  +--rw intent        string
@@ -179,6 +186,8 @@ module: iida-network-model
      |  |     +--rw port-type?              enumeration
      |  |     +--rw hardware-mac-address?   yang:mac-address
      |  |     +--rw port-speed-gbps?        uint16
+     |  |     +--rw mtu-bytes?              uint16
+     |  |     +--rw enabled?                boolean
      |  |     +--rw ip-address?             inet:ip-prefix
      |  +--rw physical-connection* [connection-id]
      |     +--rw design-note!
@@ -274,6 +283,7 @@ module: iida-network-model
      |  |  |  +--rw associated-subnet-id?   -> ../../../ip-subnet/subnet-id
      |  |  +--rw vrf?                  -> ../../vrf/name
      |  |  +--rw ip-routing-enabled?   boolean
+     |  |  +--rw encapsulation-vlan-id?   uint16
      |  |  +--rw dhcp-relay-address*   inet:ip-address
      |  |  +--rw dhcp-client?          boolean
      |  |  +--rw management-access*    enumeration
@@ -283,6 +293,9 @@ module: iida-network-model
      |  |  |  +--rw min-tx-ms?    uint32
      |  |  |  +--rw min-rx-ms?    uint32
      |  |  |  +--rw multiplier?   uint8
+     |  |  +--rw multicast
+     |  |  |  +--rw pim-sparse-mode?   boolean
+     |  |  |  +--rw igmp-version?      uint8
      |  |  +--rw routing
      |  |     +--rw ospf-area?           string
      |  |     +--rw ospf-passive?        boolean
@@ -294,6 +307,10 @@ module: iida-network-model
      |  |     +--rw isis-network-type?   enumeration
      |  |     +--rw isis-circuit-type?   enumeration
      |  |     +--rw isis-metric?         uint32
+     |  +--rw static-arp* [device-id ip-address]
+     |  |  +--rw device-id      -> ../../../physical-layer/device/device-id
+     |  |  +--rw ip-address     inet:ipv4-address
+     |  |  +--rw mac-address    yang:mac-address
      |  +--rw host-config* [device-id]
      |  |  +--rw device-id                -> ../../../physical-layer/device/device-id
      |  |  +--rw primary-ip-address?      inet:ip-address
@@ -409,9 +426,15 @@ module: iida-network-model
      |  |  |     +--rw vrf                       -> ../../../../vrf/name
      |  |  |     +--rw address-family*           enumeration
      |  |  |     +--rw redistribute-connected?   boolean
+     |  |  +--rw multicast!
+     |  |  |  +--rw rendezvous-point* [address]
+     |  |  |     +--rw address      inet:ipv4-address
+     |  |  |     +--rw group-acl?   string
      |  |  +--rw ospf!
      |  |  |  +--rw process-id?   string
      |  |  |  +--rw passive-default?   boolean
+     |  |  |  +--rw max-metric!
+     |  |  |  |  +--rw on-startup-seconds?   uint32
      |  |  |  +--rw area* [area-id]
      |  |  |     +--rw design-note!
      |  |  |     |  +--rw intent        string
@@ -654,6 +677,20 @@ LAG (Link Aggregation Group) を表します。`mode` で static/LACP を選択�
 
 デバイス・インタフェース・グループ ID の 3 キーで VRRP/HSRP/GLBP グループを定義します。`virtual-ip-address` がホストのデフォルトゲートウェイとして機能します。`preempt-delay` (秒) は、優先度の高い機器が戻ってきたときに取り返すまでの待ち時間です。
 
+### ミラー・MTU・静的な ARP・サブインタフェース・マルチキャスト (2026-12-30)
+
+- ポートのミラーは `physical-layer/device/mirror-session[]` (`session-id`、`source[]` の `interface-id` と `direction` (rx / tx / both)、`destination-interface`)。
+- L2 の MTU は `physical-layer/device/system-mtu-bytes` (機器の全部のポート) と `interface/mtu-bytes` (ポートごと。勝つ)。機器が送る IPv4 パケットの大きさは今までどおり `layer3-interface-config/ip-mtu`。
+- 静的な ARP は `layer3-layer/static-arp[]` (`device-id`・`ip-address`・`mac-address`)。口は書かず、アドレスの入るサブネットの口に決まる。
+- サブインタフェースは、`physical-layer/device/interface` と `layer3-interface-config` に `GigabitEthernet1/0/1.10` の形の名前で書き、`encapsulation-vlan-id` で VLAN を指す。
+- マルチキャストは、機器の `routing-config/multicast` (`rendezvous-point[]` は静的な RP) と、口の `layer3-interface-config/multicast` (`pim-sparse-mode`・`igmp-version`)。スイッチの `layer2-layer/multicast-snooping` は `mld-snooping` (IPv6) と `igmp-querier[]` (マルチキャストのルータが無い VLAN)。
+- `routing-config/ospf/max-metric` は、この機器を通る経路を避けさせる (常になら `max-metric: {}`、起動の後だけなら `on-startup-seconds`)。
+- `management/baseline/log-timestamps: true` は、ログに機器のタイムゾーンの日時をミリ秒まで付ける。
+
+### 管理ポートの先のサーバ: `via-out-of-band` (2026-12-30)
+
+NTP・syslog・DNS・SNMP のトラップの送り先のサーバと、`management/access/server-group` に `via-out-of-band: true` と書くと、専用の管理ポート (`device-management/out-of-band`。`enabled: true` が要る) の先にあるサーバとして送る。管理ポートの経路の表の名前 (Cisco の VRF `Mgmt-vrf`、EXOS の `VR-Mgmt`) は機種で決まるので設計書に書かない。
+
 ### `layer3-layer/routing-config`
 
 デバイス単位の BGP・OSPF・IS-IS 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。L3VPN は `neighbor/address-family` の `vpnv4-unicast`/`vpnv6-unicast` と、VRF ごとのアドレスファミリー `bgp/vrf` で書きます。OSPF の口ごとの認証と受動は `layer3-interface-config/routing` の `ospf-authentication`・`ospf-passive` に書き、`ospf/passive-default: true` にすると、`ospf-passive: false` の口だけが隣接を作ります。セッションの認証 (`auth-secret-ref` = TCP MD5 の鍵の名前。値は書かない)・タイマー (`keepalive-seconds`・`hold-seconds`。両方書く)・BFD (`bfd: true`) は、ピアグループ (メンバー全部に効く) かネイバー (ネイバーの値が勝つ) に書きます。BFD を使う口には `layer3-interface-config/bfd` (送受信の間隔と回数。既定の値なら `bfd: {}`) も書きます。IS-IS は `isis` (NET 必須) に置き、参加するインタフェースは `layer3-interface-config/routing/isis-enabled` で指定します。SRv6 (独立モジュール `iida-network-srv6`) は `routing-config/srv6` に augment され、ロケーターと、IS-IS・BGP がそれぞれ使うロケーターを持ちます (例 `examples/sample_srv6_lab.yaml`)。
@@ -696,7 +733,7 @@ presence コンテナで、書くときは `intent` が必須です。
 | `change-id` | `string` (パターン `CHG-[0-9]{4}-[0-9]+`) | — | 決めた (最後に変えた) 変更の ID。`iida-network-maintenance` の計画書の `plan-id`。計画書の `reason`・`decision` に詳しい経緯がある |
 | `reference` | `string` のリスト | — | 理由の出どころの文書 (要件定義書・設計レビューの議事録・お客様の規程) の名前か URL |
 
-置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`・`mlag-domain`・`spanning-tree` (と `spanning-tree/device`)・`vtp` (と `vtp/device`)、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
+置ける場所: `network-model` そのもの (ネットワーク全体の方針)、`physical-layer` の `device`・`device/interface`・`device/mirror-session`・`physical-connection`、`layer2-layer` の `vlan`・`layer2-interface-config`・`link-aggregation`・`mlag-domain`・`spanning-tree` (と `spanning-tree/device`)・`vtp` (と `vtp/device`)・`multicast-snooping`、`layer3-layer` の `ip-subnet`・`layer3-interface-config`・`vrf`・`static-route`・`static-arp`・`first-hop-redundancy`・`route-policy`・`routing-config` (と `bgp/peer-group`・`bgp/neighbor`・`ospf/area`)・`bgp-session`、`management` と `management/device-management`、`services` と `services/device-services`、独立モジュールの `acl/acl-set`・`qos/policy-set`・`nat/nat-instance`・`routing-config/srv6/locator`。`tools/validate_yang.py` は、それ以外の場所に書かれた `design-note` と、`intent` の無いもの・知らないリーフ・日付と変更の ID の形の誤りをエラーにします。
 
 ```yaml
 layer2-layer:
@@ -778,6 +815,7 @@ layer2-layer:
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-29   | `design-policy` (テーマと範囲ごとの方針: `choice`・`rationale`・`alternative`・`residual-risk`・`expect`・`reference`) を `network-model` の直下に追加。コンフィグの生成には使わない。検証ツールに `_validate_policies`。例 `examples/sample_campus_mst.yaml` |
+| 2026-12-30   | `physical-layer/device` に `system-mtu-bytes`・`interface/mtu-bytes`・`mirror-session`、`layer2-layer/multicast-snooping` (`mld-snooping`・`igmp-querier`)、`layer3-interface-config` に `encapsulation-vlan-id` (サブインタフェース)・`multicast` (`pim-sparse-mode`・`igmp-version`)、`layer3-layer/static-arp`、`routing-config` に `ospf/max-metric`・`multicast/rendezvous-point`、`management/baseline/log-timestamps`、NTP・syslog・DNS・トラップの送り先のサーバと `server-group` に `via-out-of-band` (管理ポートの先)。検証ツールに値と参照の検査 |
 | 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。OSPF の口ごとの認証 `layer3-interface-config/routing/ospf-authentication` (`type`・`key-id`・`auth-secret-ref`。鍵の値は書かない) と受動 `ospf-passive`、機器ごとの既定 `routing-config/ospf/passive-default`。ポートの保護に `loop-detection` (ループの検知。`interval-seconds`・`action`)。検証ツールに値の検査 |
 | 2026-12-28   | `sites/overlay` に `ipsec` (IKE・ESP の暗号の組、鍵の名前、DPD、トンネルの MTU・MSS、アドレスの元) と `tunnel` (両端の機器・アドレス・トンネルの口)。`layer3-interface-config` とゾーンの口がトンネルの口を参照できる。検証ツールに `_validate_ipsec`。例 `examples/sample_ipsec_cisco.yaml`・`sample_ipsec_fortigate.yaml` |
 | 2026-12-24   | `services/snmp/community[]/secret-ref` (コミュニティの値を設計書に書かず、秘密の名前だけを書く。このとき `name` は設計書の中の呼び名)。`trap-receiver[]/address` に IPv6 も書ける。検証ツールに値と重複の検査 |

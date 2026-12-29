@@ -69,6 +69,14 @@ submodule iida-network-model-mgmt {
           "Interface of the device (e.g., Vlan10, Loopback0) whose address is
            the source of the requests. Some platforms need it.";
       }
+      leaf via-out-of-band {
+        type boolean;
+        default "false";
+        description
+          "true = the servers of the group are reached through the dedicated
+           management port (device-management/out-of-band), which has its own
+           routing table (Cisco: VRF Mgmt-vrf, EXOS: VR-Mgmt).";
+      }
       list server {
         key "name";
         ordered-by user;
@@ -190,6 +198,12 @@ submodule iida-network-model-mgmt {
         default "0";
         description "Offset from UTC, minutes.";
       }
+    }
+    leaf log-timestamps {
+      type boolean;
+      description
+        "true: log messages carry the date and the time with milliseconds in
+         the time zone of the device. Absent = the device default.";
     }
     leaf log-buffer-size {
       type uint32;

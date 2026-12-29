@@ -201,6 +201,55 @@ submodule iida-network-model-physical {
              independently from topology and SYSLOG collection.";
         }
 
+        leaf system-mtu-bytes {
+          type uint16 { range "1500..9216"; }
+          units "bytes";
+          description
+            "Largest Ethernet payload (the layer 2 MTU) of every port of the
+             device, unless interface/mtu-bytes says otherwise. Absent = the
+             device default (1500 on most platforms).";
+        }
+        list mirror-session {
+          key "session-id";
+          uses design-note;
+          description
+            "Local port mirroring (Cisco: SPAN): the traffic of the source
+             ports is copied to one destination port of the same device.";
+          leaf session-id {
+            type uint8 { range "1..66"; }
+            description "Session number.";
+          }
+          list source {
+            key "interface-id";
+            min-elements 1;
+            description "Ports whose traffic is copied.";
+            leaf interface-id {
+              type leafref {
+                path "../../../interface/interface-id";
+              }
+              description "The port.";
+            }
+            leaf direction {
+              type enumeration {
+                enum "rx" { description "Frames received on the port."; }
+                enum "tx" { description "Frames sent from the port."; }
+                enum "both" { description "Both directions."; }
+              }
+              default "both";
+              description "Which frames are copied.";
+            }
+          }
+          leaf destination-interface {
+            type leafref {
+              path "../../interface/interface-id";
+            }
+            mandatory true;
+            description
+              "Port the analyzer is connected to. It carries no other traffic
+               while the session exists.";
+          }
+        }
+
         list interface {
           key "interface-id";
           uses design-note;
@@ -233,7 +282,17 @@ submodule iida-network-model-physical {
             type inet:ip-prefix;
             description "IP address with prefix length assigned to this interface
                          in CIDR notation (e.g., 10.1.0.0/31, 10.0.0.1/32, 2001:db8::1/64).";
-          }          leaf enabled {
+          }
+          leaf mtu-bytes {
+            type uint16 { range "1500..9216"; }
+            units "bytes";
+            description
+              "Largest Ethernet payload (the layer 2 MTU) of this port.
+               Overrides device/system-mtu-bytes. Absent = the device default
+               or system-mtu-bytes. The largest IPv4 packet the device itself
+               sends is layer3-interface-config/ip-mtu.";
+          }
+          leaf enabled {
             type boolean;
             default "true";
             description

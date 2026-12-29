@@ -6,6 +6,10 @@ submodule iida-network-model-l2 {
 
   include iida-network-model-notes;
 
+  import ietf-inet-types {
+    prefix "inet";
+  }
+
   description
     "Layer 2 definitions: VLANs, link aggregation, and L2 interface configuration.";
 
@@ -659,6 +663,43 @@ submodule iida-network-model-l2 {
               description "VLAN for clients that are not authenticated yet.";
             }
             description "802.1X of this switch.";
+          }
+        }
+      }
+
+      container multicast-snooping {
+        uses design-note;
+        description
+          "Multicast forwarding of the switches only to the ports that asked
+           for it. IGMP snooping (IPv4) is enabled by default on most
+           platforms and is not written here.";
+        leaf mld-snooping {
+          type boolean;
+          default "false";
+          description "true = MLD snooping (IPv6) is enabled on every switch.";
+        }
+        list igmp-querier {
+          key "device-id vlan-id";
+          description
+            "IGMP snooping querier: the switch sends the IGMP queries of a VLAN
+             that has no multicast router. Without queries the snooping entries
+             age out.";
+          leaf device-id {
+            type leafref {
+              path "../../../../physical-layer/device/device-id";
+            }
+            description "The switch.";
+          }
+          leaf vlan-id {
+            type leafref {
+              path "../../../vlan/vlan-id";
+            }
+            description "The VLAN.";
+          }
+          leaf source-address {
+            type inet:ipv4-address;
+            mandatory true;
+            description "Source address of the queries.";
           }
         }
       }

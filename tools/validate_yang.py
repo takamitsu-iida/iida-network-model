@@ -98,13 +98,13 @@ ADDR_ROLE    = {"network-device","client","server","reserved"}
 # below network-model ('' is network-model itself); list indices are dropped.
 DESIGN_NOTE_PARENTS = {
     "",
-    "physical-layer/device", "physical-layer/device/interface", "physical-layer/physical-connection",
+    "physical-layer/device", "physical-layer/device/interface", "physical-layer/device/mirror-session", "physical-layer/physical-connection",
     "layer2-layer/vlan", "layer2-layer/layer2-interface-config", "layer2-layer/link-aggregation", "layer2-layer/mlag-domain",
     "layer2-layer/spanning-tree", "layer2-layer/spanning-tree/mst", "layer2-layer/spanning-tree/device",
-    "layer2-layer/vtp", "layer2-layer/vtp/device",
+    "layer2-layer/vtp", "layer2-layer/vtp/device", "layer2-layer/multicast-snooping",
     "layer2-layer/port-protection", "layer2-layer/port-protection/device",
     "layer3-layer/ip-subnet", "layer3-layer/layer3-interface-config", "layer3-layer/vrf",
-    "layer3-layer/static-route", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
+    "layer3-layer/static-route", "layer3-layer/static-arp", "layer3-layer/first-hop-redundancy", "layer3-layer/route-policy",
     "layer3-layer/routing-config", "layer3-layer/routing-config/bgp/peer-group",
     "layer3-layer/routing-config/bgp/neighbor", "layer3-layer/routing-config/ospf/area",
     "layer3-layer/routing-config/bgp/network", "layer3-layer/routing-config/bgp/aggregate",
@@ -1195,6 +1195,137 @@ class Validator:
                 if "route-policy" in rd:
                     self.chk_policy_ref(rd["route-policy"], f"{rdp}.route-policy")
 
+    # ── mirror, MTU, multicast, static ARP, max-metric, out-of-band servers (2026-12-30) ──
+
+    def _validate_small_leaves(self, nm: dict) -> None:
+        phys, l2, l3 = (_dict(nm.get(k)) for k in ("physical-layer", "layer2-layer", "layer3-layer"))
+        for dev in _list(phys.get("device")):
+            did = dev.get("device-id")
+            p = f"physical-layer.device[{did}]"
+            if "system-mtu-bytes" in dev:
+                self.chk_uint(dev["system-mtu-bytes"], 1500, 9216, f"{p}.system-mtu-bytes")
+            for x in _list(dev.get("interface")):
+                if "mtu-bytes" in x:
+                    self.chk_uint(x["mtu-bytes"], 1500, 9216, f"{p}.interface[{x.get('interface-id')}].mtu-bytes")
+            seen, dests = set(), {}
+            for m in _list(dev.get("mirror-session")):
+                sid, q = m.get("session-id"), f"{p}.mirror-session[{m.get('session-id')}]"
+                self.chk_uint(sid, 1, 66, f"{q}.session-id")
+                if sid in seen:
+                    self.err(f"{q}: duplicate session-id {sid}")
+                seen.add(sid)
+                dst, srcs = m.get("destination-interface"), [_dict(x) for x in _list(m.get("source"))]
+                if not dst:
+                    self.err(f"{q}: missing mandatory leaf 'destination-interface'")
+                else:
+                    self.chk_iface_ref(did, dst, f"{q}.destination-interface")
+                    if dst in dests:
+                        self.err(f"{q}.destination-interface: {dst} is already the destination of session {dests[dst]}")
+                    dests[dst] = sid
+                if not srcs:
+                    self.err(f"{q}: needs at least one source")
+                names = [x.get("interface-id") for x in srcs]
+                for x in srcs:
+                    self.chk_iface_ref(did, x.get("interface-id"), f"{q}.source[{x.get('interface-id')}].interface-id")
+                    if "direction" in x:
+                        self.chk_enum(x["direction"], {"rx", "tx", "both"}, f"{q}.source[{x.get('interface-id')}].direction")
+                if len(names) != len(set(names)):
+                    self.err(f"{q}.source: duplicate interface-id")
+                if dst in names:
+                    self.err(f"{q}: {dst} is both a source and the destination")
+        snoop = _dict(l2.get("multicast-snooping"))
+        if "mld-snooping" in snoop:
+            self.chk_bool(snoop["mld-snooping"], "layer2-layer.multicast-snooping.mld-snooping")
+        seen = set()
+        for x in _list(snoop.get("igmp-querier")):
+            k = (x.get("device-id"), x.get("vlan-id"))
+            q = f"layer2-layer.multicast-snooping.igmp-querier[{k[0]},{k[1]}]"
+            self.chk_device_ref(k[0], f"{q}.device-id")
+            self.chk_vlan_ref(k[1], f"{q}.vlan-id")
+            if k in seen:
+                self.err(f"{q}: duplicate entry")
+            seen.add(k)
+            self.chk_ipv4(x.get("source-address"), f"{q}.source-address")
+        mdev = {r.get("device-id") for r in _list(l3.get("routing-config")) if "multicast" in _dict(r)}
+        for x in _list(l3.get("layer3-interface-config")):
+            did, ifid = x.get("device-id"), str(x.get("interface-id") or "")
+            p = f"layer3-layer.layer3-interface-config[{did},{ifid}]"
+            if "encapsulation-vlan-id" in x:
+                self.chk_uint(x["encapsulation-vlan-id"], 1, 4094, f"{p}.encapsulation-vlan-id")
+                if "." not in ifid:
+                    self.err(f"{p}.encapsulation-vlan-id: only for a subinterface (interface-id like GigabitEthernet1/0/1.10)")
+            mc = _dict(x.get("multicast"))
+            if "pim-sparse-mode" in mc:
+                self.chk_bool(mc["pim-sparse-mode"], f"{p}.multicast.pim-sparse-mode")
+                if mc["pim-sparse-mode"] is True and did not in mdev:
+                    self.err(f"{p}.multicast.pim-sparse-mode: needs routing-config[{did}]/multicast on the device")
+            if "igmp-version" in mc:
+                self.chk_uint(mc["igmp-version"], 1, 3, f"{p}.multicast.igmp-version")
+        seen = set()
+        for x in _list(l3.get("static-arp")):
+            k = (x.get("device-id"), x.get("ip-address"))
+            q = f"layer3-layer.static-arp[{k[0]},{k[1]}]"
+            self.chk_device_ref(k[0], f"{q}.device-id")
+            self.chk_ipv4(k[1], f"{q}.ip-address")
+            if not re.fullmatch(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}", str(x.get("mac-address") or "")):
+                self.err(f"{q}.mac-address: write it like 00:50:56:00:00:01")
+            if k in seen:
+                self.err(f"{q}: duplicate entry")
+            seen.add(k)
+        for r in map(_dict, _list(l3.get("routing-config"))):
+            p = f"layer3-layer.routing-config[{r.get('device-id')}]"
+            mm = _dict(r.get("ospf")).get("max-metric")
+            if mm is not None and not isinstance(mm, dict):
+                self.err(f"{p}.ospf.max-metric: must be a mapping (write {{}} for always)")
+            elif mm and "on-startup-seconds" in mm:
+                self.chk_uint(mm["on-startup-seconds"], 5, 86400, f"{p}.ospf.max-metric.on-startup-seconds")
+            for x in _list(_dict(r.get("multicast")).get("rendezvous-point")):
+                self.chk_ipv4(_dict(x).get("address"), f"{p}.multicast.rendezvous-point.address")
+        self._validate_out_of_band(nm)
+
+    def _validate_out_of_band(self, nm: dict) -> None:
+        """via-out-of-band is a boolean, and a device that uses such a server needs its out-of-band management port."""
+        mgmt, svc = _dict(nm.get("management")), _dict(nm.get("services"))
+
+        def walk(x: Any, p: str) -> bool:
+            hit = False
+            if isinstance(x, list):
+                return any([walk(y, f"{p}[{i}]") for i, y in enumerate(x)])
+            if isinstance(x, dict):
+                if "via-out-of-band" in x:
+                    self.chk_bool(x["via-out-of-band"], f"{p}.via-out-of-band")
+                    hit = x["via-out-of-band"] is True
+                return any([walk(y, f"{p}.{k}") for k, y in x.items()]) or hit
+            return False
+        kinds = ("ntp", "syslog", "dns", "snmp")
+        shared = {k: walk(svc.get(k), f"services.{k}") for k in kinds}
+        shared["access"] = walk(mgmt.get("access"), "management.access")
+        own = {}
+        for ds in map(_dict, _list(svc.get("device-services"))):
+            for k in kinds:
+                if k in ds:
+                    own[ds.get("device-id"), k] = walk(ds[k], f"services.device-services[{ds.get('device-id')}].{k}")
+        oob = set()
+        for dm in map(_dict, _list(mgmt.get("device-management"))):
+            if "access" in dm:
+                own[dm.get("device-id"), "access"] = walk(dm["access"], f"management.device-management[{dm.get('device-id')}].access")
+            if _dict(dm.get("out-of-band")).get("enabled") is True:
+                oob.add(dm.get("device-id"))
+        for dev in _list(_dict(nm.get("physical-layer")).get("device")):
+            did = dev.get("device-id")
+            if dev.get("device-type") not in ("router", "switch", "firewall") or did in oob or dev.get("managed") is False:
+                continue
+            for k, v in shared.items():
+                if own.get((did, k), v):
+                    self.err(f"management.device-management[{did}].out-of-band: {k} uses a server with via-out-of-band, "
+                             "but the device has no out-of-band management port (enabled: true)")
+
+    def chk_ipv4(self, val: Any, path: str) -> None:
+        try:
+            ipaddress.IPv4Address(str(val))
+        except ValueError:
+            self.err(f"{path}: {val!r} is not an IPv4 address")
+
     # ── management ────────────────────────────────────────────────────────────
 
     def _validate_mgmt(self, mgmt: dict) -> None:
@@ -2176,7 +2307,7 @@ class Validator:
                     self.chk_ip_address(srv["address"], f"{p}.vrf[{v['name']}].server[{srv['address']}].address")
 
     def _validate_baseline(self, b: dict, p: str) -> None:
-        for k in ("http-server", "lldp", "cdp", "source-route", "proxy-arp", "icmp-redirects", "tcp-keepalives"):
+        for k in ("http-server", "lldp", "cdp", "source-route", "proxy-arp", "icmp-redirects", "tcp-keepalives", "log-timestamps"):
             if k in b and not isinstance(b[k], bool):
                 self.err(f"{p}.{k}: must be true or false")
         if "timezone" in b:
@@ -2869,6 +3000,8 @@ class Validator:
 
         if "services" in nm:
             self._validate_services(_dict(nm["services"]))
+
+        self._validate_small_leaves(nm)
 
         if "sites" in nm:
             self._validate_sites(_dict(nm["sites"]))

@@ -33,6 +33,14 @@ submodule iida-network-model-services {
         default "false";
         description "Prefer this server over the others.";
       }
+      leaf via-out-of-band {
+        type boolean;
+        default "false";
+        description
+          "true = reached through the dedicated management port of the device
+           (management/device-management/out-of-band), which has its own
+           routing table (Cisco: VRF Mgmt-vrf, EXOS: VR-Mgmt).";
+      }
     }
   }
 
@@ -60,6 +68,14 @@ submodule iida-network-model-services {
         type inet:ip-address;
         description "IP address of the syslog server.";
       }
+      leaf via-out-of-band {
+        type boolean;
+        default "false";
+        description
+          "true = reached through the dedicated management port of the device
+           (management/device-management/out-of-band), which has its own
+           routing table (Cisco: VRF Mgmt-vrf, EXOS: VR-Mgmt).";
+      }
     }
   }
 
@@ -71,6 +87,14 @@ submodule iida-network-model-services {
       leaf address {
         type inet:ip-address;
         description "IP address of the name server.";
+      }
+      leaf via-out-of-band {
+        type boolean;
+        default "false";
+        description
+          "true = reached through the dedicated management port of the device
+           (management/device-management/out-of-band), which has its own
+           routing table (Cisco: VRF Mgmt-vrf, EXOS: VR-Mgmt).";
       }
     }
     list vrf {
@@ -157,6 +181,14 @@ submodule iida-network-model-services {
         type leafref { path "../../community/name"; }
         mandatory true;
         description "Community sent with the notifications.";
+      }
+      leaf via-out-of-band {
+        type boolean;
+        default "false";
+        description
+          "true = reached through the dedicated management port of the device
+           (management/device-management/out-of-band), which has its own
+           routing table (Cisco: VRF Mgmt-vrf, EXOS: VR-Mgmt).";
       }
     }
   }
