@@ -84,6 +84,52 @@ submodule iida-network-model-sites {
         "The interface the tunnel leaves from. Omit when the device has one
          circuit in 'underlay'.";
     }
+    leaf identity {
+      type string { pattern '[!-~]+'; length "1..63"; }
+      description
+        "The IKE identity this end sends when its outside address is dynamic
+         (dhcp-client) and the other end tells it apart by the identity.
+         Omit for '<tunnel-id>.<overlay-id>'.";
+    }
+    container object-names {
+      description
+        "Names of the objects that already exist on the device. Written when
+         a running tunnel is imported, so that a later change does not
+         rename (delete and create) them. Omit for the names the tool
+         chooses.";
+      leaf ike-proposal {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "IKE proposal (Cisco: crypto ikev2 proposal).";
+      }
+      leaf ike-policy {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "IKE policy (Cisco: crypto ikev2 policy).";
+      }
+      leaf keyring {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "Keyring (Cisco: crypto ikev2 keyring).";
+      }
+      leaf keyring-peer {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "Peer entry in the keyring.";
+      }
+      leaf ike-profile {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "IKE profile (Cisco: crypto ikev2 profile).";
+      }
+      leaf transform-set {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "Transform set (Cisco: crypto ipsec transform-set).";
+      }
+      leaf ipsec-profile {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "IPsec profile (Cisco: crypto ipsec profile).";
+      }
+      leaf phase2 {
+        type string { pattern '[!-~]+'; length "1..64"; }
+        description "Phase 2 (FortiGate: config vpn ipsec phase2-interface).";
+      }
+    }
   }
 
   grouping site-parameters {

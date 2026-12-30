@@ -87,6 +87,9 @@ MAINT_SCOPE  = {"device-only","including-links","including-downstream"}
 CIRCUIT_SVC  = {"internet","ip-vpn","wide-area-ethernet","leased-line","dark-fiber","mobile","other"}
 CIRCUIT_ROLE = {"primary","backup"}
 RE_PARAM = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
+IPSEC_NAMES  = {"ike-proposal","ike-policy","keyring","keyring-peer","ike-profile","transform-set","ipsec-profile","phase2"}
+RE_IPSEC_ID  = re.compile(r"^[!-~]{1,63}$")
+RE_OBJ_NAME  = re.compile(r"^[!-~]{1,64}$")
 OVERLAY_TYPE = {"ipsec","gre","dmvpn","sd-wan","other"}
 OVERLAY_TOPO = {"hub-and-spoke","full-mesh","point-to-point"}
 OVERLAY_ROLE = {"hub","spoke","peer"}
@@ -2786,7 +2789,14 @@ class Validator:
             nets = []
             for k in ("a", "b"):
                 e = _dict(t.get(k))
-                self.chk_keys(e, {"device-id", "address", "interface-id", "source-interface-id"}, f"{q}.{k}")
+                self.chk_keys(e, {"device-id", "address", "interface-id", "source-interface-id", "identity", "object-names"}, f"{q}.{k}")
+                if "identity" in e:
+                    self.chk_pattern(e["identity"], RE_IPSEC_ID, f"{q}.{k}.identity")
+                if "object-names" in e:
+                    names = _dict(e["object-names"])
+                    self.chk_keys(names, IPSEC_NAMES, f"{q}.{k}.object-names")
+                    for n in sorted(set(names) & IPSEC_NAMES):
+                        self.chk_pattern(names[n], RE_OBJ_NAME, f"{q}.{k}.object-names.{n}")
                 did = e.get("device-id")
                 if not did:
                     self.err(f"{q}.{k}: missing mandatory leaf 'device-id'")

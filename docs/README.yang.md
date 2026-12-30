@@ -639,11 +639,31 @@ module: iida-network-model
               |  +--rw address?               string
               |  +--rw interface-id?          string
               |  +--rw source-interface-id?   string
+              |  +--rw identity?              string
+              |  +--rw object-names
+              |     +--rw ike-proposal?   string
+              |     +--rw ike-policy?   string
+              |     +--rw keyring?   string
+              |     +--rw keyring-peer?   string
+              |     +--rw ike-profile?   string
+              |     +--rw transform-set?   string
+              |     +--rw ipsec-profile?   string
+              |     +--rw phase2?   string
               +--rw b
                  +--rw device-id              string
                  +--rw address?               string
                  +--rw interface-id?          string
                  +--rw source-interface-id?   string
+                 +--rw identity?              string
+                 +--rw object-names
+                    +--rw ike-proposal?   string
+                    +--rw ike-policy?   string
+                    +--rw keyring?   string
+                    +--rw keyring-peer?   string
+                    +--rw ike-profile?   string
+                    +--rw transform-set?   string
+                    +--rw ipsec-profile?   string
+                    +--rw phase2?   string
 ```
 
 <br><br>
@@ -708,7 +728,10 @@ VRF を定義します。ルートターゲット (`route-target-import`/`route-
 `layer3-interface-config` (ルーティングだけ。アドレスは書かない) とファイアウォールの `security/zone` から参照できます。`tunnel[]` に
 無い組は `address-pool` から /30 を順に切り出します。メンバーを足すと順番が変わることがあるので、運用に入る網では `tunnel[]` に書いて
 固定してください (例 `examples/sample_ipsec_cisco.yaml`・`examples/sample_ipsec_fortigate.yaml`)。
-アドレスが DHCP で変わる拠点は、外側の口の `layer3-interface-config` に `dhcp-client: true` と書くだけで、専用の葉はありません (例 `examples/sample_ipsec_dialup.yaml`)。`ipsec` の無いオーバーレイは、
+アドレスが DHCP で変わる拠点は、外側の口の `layer3-interface-config` に `dhcp-client: true` と書くだけで、専用の葉はありません (例 `examples/sample_ipsec_dialup.yaml`)。
+`a`・`b` の `object-names` は、既に動いている機器での名前 (IKEv2 プロファイルなど) です。取り込んだトンネルを後で変えるときに、名前の付け替え
+(作り直し) を起こさないために書きます。新しく作るトンネルでは書きません。`identity` は、アドレスの変わる端が名乗る ID で、無ければ
+`<tunnel-id>.<overlay-id>` です。`ipsec` の無いオーバーレイは、
 今までどおり構成図と一覧のためだけのものです。
 
 ### `management`
