@@ -26,7 +26,9 @@ module iida-network-model {
                  layer2-layer/multicast-snooping (mld-snooping, igmp-querier);
                  layer3-interface-config/encapsulation-vlan-id (routed
                  subinterface) and multicast (pim-sparse-mode, igmp-version);
-                 layer3-layer/static-arp; routing-config/ospf/max-metric and
+                 layer3-layer/static-arp; routing-config/redistribution:
+                 address-family and ipv6-route-policy (IPv6 routes into BGP);
+                 routing-config/ospf/max-metric and
                  routing-config/multicast (rendezvous-point); management
                  baseline log-timestamps; and via-out-of-band on the NTP,
                  syslog, DNS and SNMP servers and the server groups (reached

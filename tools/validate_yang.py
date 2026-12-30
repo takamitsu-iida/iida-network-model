@@ -1197,6 +1197,16 @@ class Validator:
                     self.chk_enum(rd["destination-protocol"], REDIST_DST, f"{rdp}.destination-protocol")
                 if "route-policy" in rd:
                     self.chk_policy_ref(rd["route-policy"], f"{rdp}.route-policy")
+                if "ipv6-route-policy" in rd:
+                    self.chk_policy_ref(rd["ipv6-route-policy"], f"{rdp}.ipv6-route-policy")
+                afs = _list(rd.get("address-family"))
+                for af in afs:
+                    self.chk_enum(af, UNICAST_AF, f"{rdp}.address-family[]")
+                if "ipv6-unicast" in afs:
+                    if rd.get("destination-protocol") != "bgp" or rd.get("source-protocol") not in ("connected", "static"):
+                        self.err(f"{rdp}.address-family: ipv6-unicast needs destination-protocol bgp and source-protocol connected or static")
+                elif "ipv6-route-policy" in rd:
+                    self.err(f"{rdp}.ipv6-route-policy: needs address-family ipv6-unicast")
 
     # ── mirror, MTU, multicast, static ARP, max-metric, out-of-band servers (2026-12-30) ──
 

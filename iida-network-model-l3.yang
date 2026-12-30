@@ -1003,6 +1003,25 @@ submodule iida-network-model-l3 {
             }
             description "Optional policy to filter/modify redistributed routes.";
           }
+          leaf-list address-family {
+            type enumeration {
+              enum "ipv4-unicast";
+              enum "ipv6-unicast";
+            }
+            description
+              "Address families of the routes redistributed into BGP
+               (default: ipv4-unicast only). ipv6-unicast needs
+               destination-protocol bgp and source-protocol connected or static.";
+          }
+          leaf ipv6-route-policy {
+            type leafref {
+              path "../../../route-policy/name";
+            }
+            description
+              "Policy for the IPv6 routes when both address families are
+               redistributed. Absent = route-policy is used for both. Some
+               platforms cannot mix IPv4 and IPv6 prefixes in one policy.";
+          }
           leaf metric {
             type uint32;
             description "Metric assigned to redistributed routes.";
