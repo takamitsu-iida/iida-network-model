@@ -1,0 +1,185 @@
+# サイト間の IPsec VPN の例 (4) — センターのルータが 2 台 (Catalyst 8000V どうし)
+#
+# configbrain2 の入力の例 (台帳 c8000v-iosxe1718)。設計メモは configbrain2 の docs/ipsec/redundancy.md。
+#
+#      本社の LAN 10.1.0.0/24 (HSRP の仮想アドレス 10.1.0.1。2 台とも OSPF に参加)
+#          |                          |
+#      hq-rt-01 (主)              hq-rt-02 (予備)
+#          |  コスト 100              |  コスト 200
+#          +---- osaka-rt-01 ---------+      10.2.0.0/24
+#          +---- nagoya-rt-01 --------+      10.3.0.0/24
+#
+# - 拠点から 2 台のセンターへ、トンネルを両方とも常に張る。どちらを通るかは OSPF のコスト (両端に同じ値) で決める
+# - 1 本だけのトンネルが切れたら、hq-rt-01 は LAN の OSPF で hq-rt-02 へ回す。LAN の口を受動にしない
+# - HSRP は hq-rt-01 が優先。再起動の直後に主へ戻ると、経路をまだ学んでいないので、preempt-delay で待たせる
+# - 全拠点が OSPF なので、拠点どうしも本社を通って通信できる
+# - トンネルが全部落ちたときに社内あての通信を捨てる経路は、10.0.0.0/8 の 1 行で足りる (OSPF の /24 の方が長いので、ふだんは使われない)
+
+network-model:
+  physical-layer:
+    device:
+      - device-id: hq-rt-01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        location: {site-id: HQ}
+        interface:
+          - {interface-id: GigabitEthernet2, description: INTERNET, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+      - device-id: hq-rt-02
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        location: {site-id: HQ}
+        interface:
+          - {interface-id: GigabitEthernet2, description: INTERNET, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+      - device-id: osaka-rt-01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        location: {site-id: OSAKA}
+        interface:
+          - {interface-id: GigabitEthernet2, description: INTERNET, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+      - device-id: nagoya-rt-01
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        location: {site-id: NAGOYA}
+        interface:
+          - {interface-id: GigabitEthernet2, description: INTERNET, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: LAN, port-type: ethernet}
+
+  layer3-layer:
+    layer3-interface-config:
+      - device-id: hq-rt-01
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: 203.0.113.2, prefix-length: 30}]
+      - device-id: hq-rt-01
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: 10.1.0.2, prefix-length: 24}]
+        routing: {ospf-area: "0"}
+      - device-id: hq-rt-01
+        interface-id: Tunnel10
+        routing: {ospf-area: "0", ospf-cost: 100}
+      - device-id: hq-rt-01
+        interface-id: Tunnel20
+        routing: {ospf-area: "0", ospf-cost: 100}
+      - device-id: hq-rt-02
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: 203.0.113.6, prefix-length: 30}]
+      - device-id: hq-rt-02
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: 10.1.0.3, prefix-length: 24}]
+        routing: {ospf-area: "0"}
+      - device-id: hq-rt-02
+        interface-id: Tunnel11
+        routing: {ospf-area: "0", ospf-cost: 200}
+      - device-id: hq-rt-02
+        interface-id: Tunnel21
+        routing: {ospf-area: "0", ospf-cost: 200}
+      - device-id: osaka-rt-01
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: 198.51.100.2, prefix-length: 30}]
+      - device-id: osaka-rt-01
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: 10.2.0.1, prefix-length: 24}]
+        routing: {ospf-area: "0", ospf-passive: true}
+      - device-id: osaka-rt-01
+        interface-id: Tunnel10
+        routing: {ospf-area: "0", ospf-cost: 100}
+      - device-id: osaka-rt-01
+        interface-id: Tunnel11
+        routing: {ospf-area: "0", ospf-cost: 200}
+      - device-id: nagoya-rt-01
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: 192.0.2.2, prefix-length: 30}]
+      - device-id: nagoya-rt-01
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: 10.3.0.1, prefix-length: 24}]
+        routing: {ospf-area: "0", ospf-passive: true}
+      - device-id: nagoya-rt-01
+        interface-id: Tunnel20
+        routing: {ospf-area: "0", ospf-cost: 100}
+      - device-id: nagoya-rt-01
+        interface-id: Tunnel21
+        routing: {ospf-area: "0", ospf-cost: 200}
+    static-route:
+      - {device-id: hq-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 203.0.113.1}
+      - {device-id: hq-rt-01, destination-prefix: 10.0.0.0/8, next-hop: blackhole, administrative-distance: 254}
+      - {device-id: hq-rt-02, destination-prefix: 0.0.0.0/0, next-hop: 203.0.113.5}
+      - {device-id: hq-rt-02, destination-prefix: 10.0.0.0/8, next-hop: blackhole, administrative-distance: 254}
+      - {device-id: osaka-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 198.51.100.1}
+      - {device-id: osaka-rt-01, destination-prefix: 10.0.0.0/8, next-hop: blackhole, administrative-distance: 254}
+      - {device-id: nagoya-rt-01, destination-prefix: 0.0.0.0/0, next-hop: 192.0.2.1}
+      - {device-id: nagoya-rt-01, destination-prefix: 10.0.0.0/8, next-hop: blackhole, administrative-distance: 254}
+    first-hop-redundancy:
+      - {device-id: hq-rt-01, interface-id: GigabitEthernet3, group-id: 1, protocol: hsrp, virtual-ip-address: 10.1.0.1, priority: 110, preempt: true, preempt-delay: 60}
+      - {device-id: hq-rt-02, interface-id: GigabitEthernet3, group-id: 1, protocol: hsrp, virtual-ip-address: 10.1.0.1, priority: 100, preempt: true}
+    routing-config:
+      - {device-id: hq-rt-01, router-id: 10.1.0.2, ospf: {process-id: 1, area: [{area-id: "0"}]}}
+      - {device-id: hq-rt-02, router-id: 10.1.0.3, ospf: {process-id: 1, area: [{area-id: "0"}]}}
+      - {device-id: osaka-rt-01, router-id: 10.2.0.1, ospf: {process-id: 1, area: [{area-id: "0"}]}}
+      - {device-id: nagoya-rt-01, router-id: 10.3.0.1, ospf: {process-id: 1, area: [{area-id: "0"}]}}
+
+  sites:
+    site:
+      - {site-id: HQ, name: 本社}
+      - {site-id: OSAKA, name: 大阪支店}
+      - {site-id: NAGOYA, name: 名古屋支店}
+    circuit:
+      - circuit-id: inet-hq1
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: HQ, device-id: hq-rt-01, interface-id: GigabitEthernet2}]
+      - circuit-id: inet-hq2
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: HQ, device-id: hq-rt-02, interface-id: GigabitEthernet2}]
+      - circuit-id: inet-osaka
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: OSAKA, device-id: osaka-rt-01, interface-id: GigabitEthernet2}]
+      - circuit-id: inet-nagoya
+        service-type: internet
+        network: internet
+        endpoint: [{site-id: NAGOYA, device-id: nagoya-rt-01, interface-id: GigabitEthernet2}]
+    overlay:
+      - overlay-id: ipsec-main
+        name: 拠点間 VPN
+        type: ipsec
+        topology: hub-and-spoke
+        underlay: [internet]
+        ipsec:
+          secret-ref: vpn_psk
+          ike: {encryption: [aes-256], integrity: [sha256], dh-group: [14], lifetime-seconds: 28800}
+          esp: {encryption: [aes-256], integrity: [sha256], pfs-group: 14, lifetime-seconds: 3600}
+          dpd: {interval-seconds: 10, retry-seconds: 3}
+          tunnel-mtu-bytes: 1400
+          tunnel-tcp-mss: 1360
+        member:
+          - {site-id: HQ, role: hub, edge: [{device-id: hq-rt-01}, {device-id: hq-rt-02}]}
+          - {site-id: OSAKA, edge: [{device-id: osaka-rt-01}]}
+          - {site-id: NAGOYA, edge: [{device-id: nagoya-rt-01}]}
+        tunnel:                     # OSPF の行がトンネルの口を名前で指すので、口の名前を書いて決めておく
+          - tunnel-id: hq1-osaka
+            a: {device-id: hq-rt-01, address: 172.31.0.1/30, interface-id: Tunnel10}
+            b: {device-id: osaka-rt-01, address: 172.31.0.2/30, interface-id: Tunnel10}
+          - tunnel-id: hq1-nagoya
+            a: {device-id: hq-rt-01, address: 172.31.0.5/30, interface-id: Tunnel20}
+            b: {device-id: nagoya-rt-01, address: 172.31.0.6/30, interface-id: Tunnel20}
+          - tunnel-id: hq2-osaka
+            a: {device-id: hq-rt-02, address: 172.31.0.9/30, interface-id: Tunnel11}
+            b: {device-id: osaka-rt-01, address: 172.31.0.10/30, interface-id: Tunnel11}
+          - tunnel-id: hq2-nagoya
+            a: {device-id: hq-rt-02, address: 172.31.0.13/30, interface-id: Tunnel21}
+            b: {device-id: nagoya-rt-01, address: 172.31.0.14/30, interface-id: Tunnel21}

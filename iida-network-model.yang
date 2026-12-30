@@ -34,8 +34,8 @@ module iida-network-model {
                  syslog, DNS and SNMP servers and the server groups (reached
                  through the dedicated management port);
                  sites/overlay/tunnel ends: identity and object-names (names
-                 of the objects that already exist on the device). New nodes
-                 only.";
+                 of the objects that already exist on the device);
+                 layer3-interface-config/routing/ospf-cost. New nodes only.";
   }
   revision "2026-12-29" {
     description "Add the options of a BGP session to routing-config/bgp
