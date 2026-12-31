@@ -319,6 +319,15 @@ submodule iida-network-model-sites {
              checks (TCP MSS, fragments and traffic classification); it is
              not configured on the devices.";
         }
+        leaf as-override {
+          type boolean;
+          description
+            "true: the carrier replaces the customer's AS number in the
+             routes it hands over on this circuit, so sites with the same
+             AS number accept each other's routes. A fact about the service
+             for the design checks; it is not configured on the devices.
+             Absent means not known.";
+        }
         leaf role {
           type enumeration {
             enum "primary" { description "The circuit normally used."; }

@@ -70,7 +70,7 @@ network-model
 │   │   ├── bfd                    # この口で BFD を動かす (min-tx-ms・min-rx-ms・multiplier。使うのは bgp/neighbor の bfd と routing の ospf-bfd)
 │   │   └── ipv6-ra-suppress       # IPv6 のルータの広告 (RA) を止める。periodic = 定期的な分だけ、all = 要求への応答も
 │   ├── host-config[]              # ホスト向け L3 設定
-│   ├── static-route[]             # スタティックルート
+│   ├── static-route[]             # スタティックルート (reachability = 宛先が ping に答える間だけ使う)
 │   ├── first-hop-redundancy[]     # VRRP/HSRP/GLBP グループ設定
 │   ├── route-policy[]             # 再利用可能ルートポリシー
 │   └── routing-config[]           # デバイス単位のダイナミックルーティング
@@ -346,6 +346,13 @@ module: iida-network-model
      |  |  +--rw next-hop                   inet:ip-address
      |  |  +--rw administrative-distance?   uint8
      |  |  +--rw sequence?                  uint32
+     |  |  +--rw reachability!
+     |  |     +--rw target                 inet:ipv4-address
+     |  |     +--rw source-interface-id    string
+     |  |     +--rw interval-seconds       uint32
+     |  |     +--rw object-ids
+     |  |        +--rw ip-sla?   uint32
+     |  |        +--rw track?    uint16
      |  +--rw first-hop-redundancy* [device-id interface-id group-id]
      |  |  +--rw design-note!
      |  |  |  +--rw intent        string
@@ -401,6 +408,7 @@ module: iida-network-model
      |  |  |  |  +--rw bfd?               boolean
      |  |  |  |  +--rw update-source?     string
      |  |  |  |  +--rw ebgp-multihop?     uint8
+     |  |  |  |  +--rw allow-own-as?      uint8
      |  |  |  |  +--rw import-policy?   -> ../../../../route-policy/name
      |  |  |  |  +--rw export-policy?   -> ../../../../route-policy/name
      |  |  |  +--rw neighbor* [neighbor-address]
@@ -420,6 +428,7 @@ module: iida-network-model
      |  |  |  |  +--rw bfd?                  boolean
      |  |  |  |  +--rw update-source?        string
      |  |  |  |  +--rw ebgp-multihop?        uint8
+     |  |  |  |  +--rw allow-own-as?         uint8
      |  |  |  |  +--rw route-reflector-client?   boolean
      |  |  |  |  +--rw address-family*     enumeration
      |  |  |  |  +--rw import-policy?      -> ../../../../route-policy/name
@@ -590,6 +599,7 @@ module: iida-network-model
            +--rw service-type?     enumeration
            +--rw network?          string
            +--rw bandwidth-mbps?   uint32
+           +--rw as-override?      boolean
            +--rw role?             enumeration
            +--rw contract-id?      string
            +--rw description?      string
@@ -817,7 +827,7 @@ layer2-layer:
 | `region` | `region-id` | `name`、`parent` (親の地域。入れ子にできる)、`description` |
 | `site-type` | `type-id` | `name`、`description` (どういう設計か) |
 | `site` | `site-id` | `name`、`site-type` (→ `site-type`)、`region` (→ `region`)、`address`、`description` |
-| `circuit` | `circuit-id` | `carrier`、`service-type` (internet / ip-vpn / wide-area-ethernet / leased-line / dark-fiber / mobile / other)、`network`、`bandwidth-mbps`、`role` (primary / backup)、`contract-id`、`description`、`endpoint[]` |
+| `circuit` | `circuit-id` | `carrier`、`service-type` (internet / ip-vpn / wide-area-ethernet / leased-line / dark-fiber / mobile / other)、`network`、`bandwidth-mbps`、`as-override` (事業者の網が、お客様の AS 番号を置き換えて経路を渡す。点検だけに使う)、`role` (primary / backup)、`contract-id`、`description`、`endpoint[]` |
 
 - 機器は `physical-layer/device/location/site-id` で拠点を指します
 - 回線の `endpoint` は収容する拠点 (`site-id`、キー) と、そこで回線をつなぐ機器・インタフェース (`device-id`・`interface-id`、省略可) です。端が 2 つなら拠点どうしの直結 (広域イーサネットの 1 対 1・ダークファイバなど)、1 つならキャリアの網 (インターネット・IP-VPN のサービス) への収容で、そのときは網の名前 `network` が必須です。同じ `network` の回線は、その網でつながります
@@ -842,7 +852,7 @@ layer2-layer:
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-31   | `iida-network-nat` の `dynamic-rule` に `source-acl` (変換する送信元) と `outside-interface` (口のアドレスを使う PAT)、`pool` に `prefix-length`。検証ツールに `nat/nat-instance` の値と参照の検査。例 `examples/sample_nat_router.yaml` |
-| 2026-12-31   | `layer3-interface-config/routing` に `ospf-bfd` (OSPF がこの口で BFD を使う。間隔と回数は同じ口の `bfd`)。検証ツールに値の検査。例 `examples/sample_ipsec_backup.yaml` |
+| 2026-12-31   | `layer3-interface-config/routing` に `ospf-bfd` (OSPF がこの口で BFD を使う。間隔と回数は同じ口の `bfd`)。`static-route/reachability` (宛先が ping に答える間だけ使う静的経路)、BGP のピアグループとネイバーに `allow-own-as` (自分の AS 番号の入った経路を受ける回数)、`sites/circuit/as-override`。検証ツールに値の検査。例 `examples/sample_ipsec_backup.yaml`・`examples/sample_ipsec_backup_bgp.yaml`・`examples/sample_ipsec_backup_static.yaml` |
 | 2026-12-29   | `design-policy` (テーマと範囲ごとの方針: `choice`・`rationale`・`alternative`・`residual-risk`・`expect`・`reference`) を `network-model` の直下に追加。コンフィグの生成には使わない。検証ツールに `_validate_policies`。例 `examples/sample_campus_mst.yaml` |
 | 2026-12-30   | `physical-layer/device` に `system-mtu-bytes`・`interface/mtu-bytes`・`mirror-session`、`layer2-layer/multicast-snooping` (`mld-snooping`・`igmp-querier`)、`layer3-interface-config` に `routing/ospf-cost` (OSPF の口のコスト)・`encapsulation-vlan-id` (サブインタフェース)・`multicast` (`pim-sparse-mode`・`igmp-version`)、`layer3-layer/static-arp`、`routing-config` に `redistribution/address-family`・`ipv6-route-policy` (BGP への IPv6 の経路の再配布)・`ospf/max-metric`・`multicast/rendezvous-point`、`management/baseline/log-timestamps`、NTP・syslog・DNS・トラップの送り先のサーバと `server-group` に `via-out-of-band` (管理ポートの先)。検証ツールに値と参照の検査 |
 | 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。OSPF の口ごとの認証 `layer3-interface-config/routing/ospf-authentication` (`type`・`key-id`・`auth-secret-ref`。鍵の値は書かない) と受動 `ospf-passive`、機器ごとの既定 `routing-config/ospf/passive-default`。ポートの保護に `loop-detection` (ループの検知。`interval-seconds`・`action`)。検証ツールに値の検査 |
