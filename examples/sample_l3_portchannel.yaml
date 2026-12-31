@@ -1,0 +1,210 @@
+# L3 のポートチャネルと、L2 の口の QoS の見本 (Catalyst 9300・9200 と Catalyst 8000V)
+#
+#   web1 --- Gi4  rt1  Gi2,Gi3 ===Po20=== Gi1/0/3,4  core1  Gi1/0/1,2 ===Po10=== Gi1/0/1,2  core2
+#                                                    core1  Gi1/0/5,6 ---Po30--- Gi1/0/5,6  core2
+#            Vlan10 (営業)   pc1 = core1 Gi1/0/11          Vlan20 (開発)   pc2 = core2 Gi1/0/11
+#            Vlan30 (サーバ) sv1 = core2 Gi1/0/12。ゲートウェイは core1 で、Po30 (トランク) で運ぶ
+#   === は L3 のポートチャネル (LACP。IPv4 と IPv6、OSPF と OSPFv3 のエリア 0)、--- は L2 のポートチャネル (トランク)
+#   QoS: 端末の口 (アクセス) とサーバの口の受信で印を付け、Po30 (トランクのポートチャネル) の送信で優先制御をする。Catalyst は
+#   ポートチャネルそのものにポリシーを付けられないので、Po30 に書いたポリシーは全メンバーに入る
+network-model:
+  physical-layer:
+    device:
+      - device-id: core1
+        device-type: switch
+        vendor: Cisco
+        model: C9300-24T
+        os-version: 26.1.1
+        role: core
+        loopback: 10.255.0.1/32
+        interface:
+          - {interface-id: GigabitEthernet1/0/1, description: Po10 to core2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/2, description: Po10 to core2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/3, description: Po20 to rt1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/4, description: Po20 to rt1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/5, description: Po30 to core2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/6, description: Po30 to core2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/11, description: pc1, port-type: ethernet}
+          - {interface-id: Port-channel10, description: L3 to core2, port-type: other}
+          - {interface-id: Port-channel20, description: L3 to rt1, port-type: other}
+          - {interface-id: Port-channel30, description: L2 trunk to core2, port-type: other}
+          - {interface-id: Vlan10, description: LAN sales, port-type: other}
+          - {interface-id: Vlan30, description: LAN server, port-type: other}
+          - {interface-id: Loopback0, port-type: other}
+      - device-id: core2
+        device-type: switch
+        vendor: Cisco
+        model: C9200-24T
+        os-version: 26.1.1
+        role: core
+        loopback: 10.255.0.2/32
+        interface:
+          - {interface-id: GigabitEthernet1/0/1, description: Po10 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/2, description: Po10 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/5, description: Po30 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/6, description: Po30 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/11, description: pc2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/12, description: sv1, port-type: ethernet}
+          - {interface-id: Port-channel10, description: L3 to core1, port-type: other}
+          - {interface-id: Port-channel30, description: L2 trunk to core1, port-type: other}
+          - {interface-id: Vlan20, description: LAN dev, port-type: other}
+          - {interface-id: Loopback0, port-type: other}
+      - device-id: rt1
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        loopback: 10.255.0.3/32
+        interface:
+          - {interface-id: GigabitEthernet2, description: Po20 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: Po20 to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet4, description: web, port-type: ethernet}
+          - {interface-id: Port-channel20, description: L3 to core1, port-type: other}
+          - {interface-id: Loopback0, port-type: other}
+      - {device-id: pc1, device-type: host, interface: [{interface-id: eth0, description: to core1, port-type: ethernet}]}
+      - {device-id: pc2, device-type: host, interface: [{interface-id: eth0, description: to core2, port-type: ethernet}]}
+      - {device-id: sv1, device-type: host, interface: [{interface-id: eth0, description: to core2, port-type: ethernet}]}
+      - {device-id: web1, device-type: host, interface: [{interface-id: eth0, description: to rt1, port-type: ethernet}]}
+    physical-connection:
+      - connection-id: core1-core2-l3-1
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/1, lag-ref: Port-channel10}, {device-id: core2, interface-id: GigabitEthernet1/0/1, lag-ref: Port-channel10}]
+      - connection-id: core1-core2-l3-2
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/2, lag-ref: Port-channel10}, {device-id: core2, interface-id: GigabitEthernet1/0/2, lag-ref: Port-channel10}]
+      - connection-id: core1-rt1-1
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/3, lag-ref: Port-channel20}, {device-id: rt1, interface-id: GigabitEthernet2, lag-ref: Port-channel20}]
+      - connection-id: core1-rt1-2
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/4, lag-ref: Port-channel20}, {device-id: rt1, interface-id: GigabitEthernet3, lag-ref: Port-channel20}]
+      - connection-id: core1-core2-l2-1
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/5, lag-ref: Port-channel30}, {device-id: core2, interface-id: GigabitEthernet1/0/5, lag-ref: Port-channel30}]
+      - connection-id: core1-core2-l2-2
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/6, lag-ref: Port-channel30}, {device-id: core2, interface-id: GigabitEthernet1/0/6, lag-ref: Port-channel30}]
+      - connection-id: pc1-core1
+        endpoint: [{device-id: pc1, interface-id: eth0}, {device-id: core1, interface-id: GigabitEthernet1/0/11}]
+      - connection-id: pc2-core2
+        endpoint: [{device-id: pc2, interface-id: eth0}, {device-id: core2, interface-id: GigabitEthernet1/0/11}]
+      - connection-id: sv1-core2
+        endpoint: [{device-id: sv1, interface-id: eth0}, {device-id: core2, interface-id: GigabitEthernet1/0/12}]
+      - connection-id: web1-rt1
+        endpoint: [{device-id: web1, interface-id: eth0}, {device-id: rt1, interface-id: GigabitEthernet4}]
+
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: SALES}
+      - {vlan-id: 20, name: DEV}
+      - {vlan-id: 30, name: SERVER}
+    layer2-interface-config:
+      - {device-id: core1, interface-id: Port-channel10, l2-mode: layer3}
+      - {device-id: core1, interface-id: Port-channel20, l2-mode: layer3}
+      - device-id: core1
+        interface-id: Port-channel30
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 30}]
+        qos-binding: {egress-policy: UPLINK-OUT}
+      - device-id: core1
+        interface-id: GigabitEthernet1/0/11
+        l2-mode: access
+        access-vlan: 10
+        qos-binding: {ingress-policy: EDGE-IN}
+      - {device-id: core2, interface-id: Port-channel10, l2-mode: layer3}
+      - device-id: core2
+        interface-id: Port-channel30
+        l2-mode: trunk
+        trunk-vlans: [{vlan-id: 30}]
+        qos-binding: {egress-policy: UPLINK-OUT}
+      - device-id: core2
+        interface-id: GigabitEthernet1/0/11
+        l2-mode: access
+        access-vlan: 20
+        qos-binding: {ingress-policy: EDGE-IN}
+      - device-id: core2
+        interface-id: GigabitEthernet1/0/12
+        l2-mode: access
+        access-vlan: 30
+        qos-binding: {ingress-policy: EDGE-IN}
+    link-aggregation:
+      - {device-id: core1, lag-id: Port-channel10, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet1/0/1}, {interface-id: GigabitEthernet1/0/2}]}
+      - {device-id: core1, lag-id: Port-channel20, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet1/0/3}, {interface-id: GigabitEthernet1/0/4}]}
+      - {device-id: core1, lag-id: Port-channel30, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet1/0/5}, {interface-id: GigabitEthernet1/0/6}]}
+      - {device-id: core2, lag-id: Port-channel10, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet1/0/1}, {interface-id: GigabitEthernet1/0/2}]}
+      - {device-id: core2, lag-id: Port-channel30, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet1/0/5}, {interface-id: GigabitEthernet1/0/6}]}
+      - {device-id: rt1, lag-id: Port-channel20, mode: lacp-active, member-interface: [{interface-id: GigabitEthernet2}, {interface-id: GigabitEthernet3}]}
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: core1-core2, prefix: 10.255.10.0/30, description: core1 - core2}
+      - {subnet-id: core1-core2-v6, prefix: "2001:db8:a::/64", description: core1 - core2}
+      - {subnet-id: core1-rt1, prefix: 10.255.20.0/30, description: core1 - rt1}
+      - {subnet-id: core1-rt1-v6, prefix: "2001:db8:b::/64", description: core1 - rt1}
+      - {subnet-id: lan-sales, prefix: 10.10.0.0/24, description: 営業の LAN, associated-vlan-id: 10}
+      - {subnet-id: lan-dev, prefix: 10.20.0.0/24, description: 開発の LAN, associated-vlan-id: 20}
+      - {subnet-id: lan-server, prefix: 10.30.0.0/24, description: サーバの LAN, associated-vlan-id: 30}
+      - {subnet-id: web, prefix: 10.40.0.0/24, description: Web サーバ}
+    layer3-interface-config:
+      - device-id: core1
+        interface-id: Port-channel10
+        addresses:
+          - {ip-address: 10.255.10.1, prefix-length: 30, associated-subnet-id: core1-core2}
+          - {ip-address: "2001:db8:a::1", prefix-length: 64, associated-subnet-id: core1-core2-v6}
+        routing: {ospf-area: 0, ospfv3-area: 0}
+      - device-id: core1
+        interface-id: Port-channel20
+        addresses:
+          - {ip-address: 10.255.20.1, prefix-length: 30, associated-subnet-id: core1-rt1}
+          - {ip-address: "2001:db8:b::1", prefix-length: 64, associated-subnet-id: core1-rt1-v6}
+        routing: {ospf-area: 0, ospfv3-area: 0}
+      - device-id: core1
+        interface-id: Vlan10
+        addresses: [{ip-address: 10.10.0.1, prefix-length: 24, associated-subnet-id: lan-sales}]
+        routing: {ospf-area: 0}
+      - device-id: core1
+        interface-id: Vlan30
+        addresses: [{ip-address: 10.30.0.1, prefix-length: 24, associated-subnet-id: lan-server}]
+        routing: {ospf-area: 0}
+      - {device-id: core1, interface-id: Loopback0, routing: {ospf-area: 0}}
+      - device-id: core2
+        interface-id: Port-channel10
+        addresses:
+          - {ip-address: 10.255.10.2, prefix-length: 30, associated-subnet-id: core1-core2}
+          - {ip-address: "2001:db8:a::2", prefix-length: 64, associated-subnet-id: core1-core2-v6}
+        routing: {ospf-area: 0, ospfv3-area: 0}
+      - device-id: core2
+        interface-id: Vlan20
+        addresses: [{ip-address: 10.20.0.1, prefix-length: 24, associated-subnet-id: lan-dev}]
+        routing: {ospf-area: 0}
+      - {device-id: core2, interface-id: Loopback0, routing: {ospf-area: 0}}
+      - device-id: rt1
+        interface-id: Port-channel20
+        addresses:
+          - {ip-address: 10.255.20.2, prefix-length: 30, associated-subnet-id: core1-rt1}
+          - {ip-address: "2001:db8:b::3", prefix-length: 64, associated-subnet-id: core1-rt1-v6}
+        routing: {ospf-area: 0, ospfv3-area: 0}
+      - device-id: rt1
+        interface-id: GigabitEthernet4
+        addresses: [{ip-address: 10.40.0.1, prefix-length: 24, associated-subnet-id: web}]
+        routing: {ospf-area: 0}
+      - {device-id: rt1, interface-id: Loopback0, routing: {ospf-area: 0}}
+    routing-config:
+      - {device-id: core1, router-id: 10.255.0.1, ospf: {process-id: "1", area: [{area-id: 0}]}, ospfv3: {process-id: "1", area: [{area-id: 0}]}}
+      - {device-id: core2, router-id: 10.255.0.2, ospf: {process-id: "1", area: [{area-id: 0}]}, ospfv3: {process-id: "1", area: [{area-id: 0}]}}
+      - {device-id: rt1, router-id: 10.255.0.3, ospf: {process-id: "1", area: [{area-id: 0}]}, ospfv3: {process-id: "1", area: [{area-id: 0}]}}
+
+  acl:
+    acl-set:
+      - name: SERVER-HTTPS
+        type: ipv4
+        acl-entry:
+          - {sequence: 10, action: permit, match: {protocol: tcp, destination-address: 10.40.0.0/24, destination-port: 443}}
+
+  qos:
+    policy-set:
+      - name: EDGE-IN
+        description: 端末とサーバの口の受信。音声の印は残し、業務の通信に印を付け、ほかは印を消す
+        class-map:
+          - {name: VOICE-IN, match: {dscp: 46}, action: {set-dscp: 46}}
+          - {name: BUSINESS-IN, match: {acl-name: SERVER-HTTPS}, action: {set-dscp: 18}}
+          - {name: class-default, action: {set-dscp: 0}}
+      - name: UPLINK-OUT
+        description: 機器間のトランクの送信。音声を先に出し、業務の通信に帯域を残す
+        class-map:
+          - {name: VOICE-OUT, match: {dscp: 46}, action: {queue-priority: strict}}

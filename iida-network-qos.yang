@@ -14,6 +14,10 @@ module iida-network-qos {
      Adds named policy-set definitions (class-maps with match/action)
      under network-model and binds them to Layer 3 interfaces.";
 
+  revision "2026-12-31" {
+    description "Add qos-binding to layer2-interface-config (access, trunk and
+                 port-channel interfaces).";
+  }
   revision "2026-12-25" {
     description "Add class-map/action/shape-kbps (traffic shaping) and
                  child-policy (a policy-set nested in a shaped class).";
@@ -133,6 +137,31 @@ module iida-network-qos {
   augment "/nnm:network-model/nnm:layer3-layer/nnm:layer3-interface-config" {
     container qos-binding {
       description "QoS policies applied to this Layer 3 interface.";
+      leaf ingress-policy {
+        type leafref {
+          path "/nnm:network-model/nqos:qos/nqos:policy-set/nqos:name";
+        }
+        description "Policy applied to inbound traffic (classification and marking).";
+      }
+      leaf egress-policy {
+        type leafref {
+          path "/nnm:network-model/nqos:qos/nqos:policy-set/nqos:name";
+        }
+        description "Policy applied to outbound traffic (queuing and shaping).";
+      }
+    }
+  }
+
+  // ===========================================================================
+  // Interface QoS binding — applied to layer2-interface-config
+  // ===========================================================================
+  augment "/nnm:network-model/nnm:layer2-layer/nnm:layer2-interface-config" {
+    container qos-binding {
+      description
+        "QoS policies applied to this Layer 2 interface (access, trunk or
+         port-channel). On a port-channel the policy means every member port:
+         platforms that cannot attach a policy to the port-channel itself
+         (Catalyst 9000) get the same policy on each member.";
       leaf ingress-policy {
         type leafref {
           path "/nnm:network-model/nqos:qos/nqos:policy-set/nqos:name";

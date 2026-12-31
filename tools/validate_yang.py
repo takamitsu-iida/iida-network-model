@@ -676,6 +676,10 @@ class Validator:
                 self.chk_vlan_ref(tv.get("vlan-id"), f"{p}.trunk-vlans")
             if "native-vlan" in l2if:
                 self.chk_vlan_ref(l2if["native-vlan"], f"{p}.native-vlan")
+            for k in ("ingress-policy", "egress-policy"):   # iida-network-qos: qos-binding (leafref → policy-set/name)
+                name = _dict(l2if.get("qos-binding")).get(k)
+                if name is not None and name not in self.qos_names:
+                    self.err(f"{p}.qos-binding.{k}: leafref to unknown qos policy-set {name!r}")
             if "protection" in l2if:
                 pr = l2if["protection"]
                 if mode not in ("access", "trunk"):
@@ -3092,6 +3096,7 @@ class Validator:
         else:
             self.warn("'physical-layer' section is absent")
 
+        self.qos_names = {str(x.get("name")) for x in _list(_dict(nm.get("qos")).get("policy-set"))}
         if "layer2-layer" in nm:
             self._validate_l2(_dict(nm["layer2-layer"]))
 
@@ -3101,7 +3106,6 @@ class Validator:
         if "nat" in nm:
             self._validate_nat_instances(_dict(nm["nat"]), nm)
 
-        self.qos_names = {str(x.get("name")) for x in _list(_dict(nm.get("qos")).get("policy-set"))}
         if "qos" in nm:
             self._validate_qos(_dict(nm["qos"]))
 
