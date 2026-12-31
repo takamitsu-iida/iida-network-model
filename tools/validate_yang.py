@@ -312,13 +312,15 @@ class Validator:
 
     def chk_ospf_interface(self, r: dict, p: str) -> None:
         """OSPF options of an interface (layer3-interface-config/routing)."""
-        for k in ("ospf-passive", "ospf-cost", "ospf-authentication"):
+        for k in ("ospf-passive", "ospf-cost", "ospf-bfd", "ospf-authentication"):
             if k in r and r.get("ospf-area") is None:
                 self.err(f"{p}.{k}: needs ospf-area on the same interface")
         if "ospf-passive" in r:
             self.chk_bool(r["ospf-passive"], f"{p}.ospf-passive")
         if "ospf-cost" in r:
             self.chk_uint(r["ospf-cost"], 1, 65535, f"{p}.ospf-cost")
+        if "ospf-bfd" in r:
+            self.chk_bool(r["ospf-bfd"], f"{p}.ospf-bfd")
         if "ospf-authentication" in r:
             a, q = r["ospf-authentication"], f"{p}.ospf-authentication"
             if not isinstance(a, dict):

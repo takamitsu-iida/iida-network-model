@@ -67,7 +67,7 @@ network-model
 │   │   ├── dhcp-client?           # IPv4 アドレスを DHCP で受け取る (ファイアウォールのインターネットの上り口など。addresses の IPv4 とは一緒に書かない。このインタフェースの description は未対応で、組み立てが WARN を出して設定しない)
 │   │   ├── management-access*     # このインタフェースで受ける機器への管理のアクセス (ping・ssh・https ほか。FortiGate の allowaccess)
 │   │   ├── network-role           # つなぐ網の種類 lan / wan / dmz (FortiGate の role)
-│   │   ├── bfd                    # この口で BFD を動かす (min-tx-ms・min-rx-ms・multiplier。使うのは bgp/neighbor の bfd)
+│   │   ├── bfd                    # この口で BFD を動かす (min-tx-ms・min-rx-ms・multiplier。使うのは bgp/neighbor の bfd と routing の ospf-bfd)
 │   │   └── ipv6-ra-suppress       # IPv6 のルータの広告 (RA) を止める。periodic = 定期的な分だけ、all = 要求への応答も
 │   ├── host-config[]              # ホスト向け L3 設定
 │   ├── static-route[]             # スタティックルート
@@ -300,6 +300,7 @@ module: iida-network-model
      |  |     +--rw ospf-area?           string
      |  |     +--rw ospf-passive?        boolean
      |  |     +--rw ospf-cost?           uint16
+     |  |     +--rw ospf-bfd?            boolean
      |  |     +--rw ospf-authentication!
      |  |     |  +--rw type?              enumeration
      |  |     |  +--rw key-id             uint8
@@ -840,6 +841,7 @@ layer2-layer:
 
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31   | `layer3-interface-config/routing` に `ospf-bfd` (OSPF がこの口で BFD を使う。間隔と回数は同じ口の `bfd`)。検証ツールに値の検査。例 `examples/sample_ipsec_backup.yaml` |
 | 2026-12-29   | `design-policy` (テーマと範囲ごとの方針: `choice`・`rationale`・`alternative`・`residual-risk`・`expect`・`reference`) を `network-model` の直下に追加。コンフィグの生成には使わない。検証ツールに `_validate_policies`。例 `examples/sample_campus_mst.yaml` |
 | 2026-12-30   | `physical-layer/device` に `system-mtu-bytes`・`interface/mtu-bytes`・`mirror-session`、`layer2-layer/multicast-snooping` (`mld-snooping`・`igmp-querier`)、`layer3-interface-config` に `routing/ospf-cost` (OSPF の口のコスト)・`encapsulation-vlan-id` (サブインタフェース)・`multicast` (`pim-sparse-mode`・`igmp-version`)、`layer3-layer/static-arp`、`routing-config` に `redistribution/address-family`・`ipv6-route-policy` (BGP への IPv6 の経路の再配布)・`ospf/max-metric`・`multicast/rendezvous-point`、`management/baseline/log-timestamps`、NTP・syslog・DNS・トラップの送り先のサーバと `server-group` に `via-out-of-band` (管理ポートの先)。検証ツールに値と参照の検査 |
 | 2026-12-29   | BGP のピアグループとネイバーに `auth-secret-ref` (TCP MD5 の鍵の名前)・`keepalive-seconds`・`hold-seconds`・`bfd`・`ebgp-multihop` (直結でない eBGP の相手までの段数)、ピアグループにも `update-source`。`layer3-interface-config/bfd` (`min-tx-ms`・`min-rx-ms`・`multiplier`)。OSPF の口ごとの認証 `layer3-interface-config/routing/ospf-authentication` (`type`・`key-id`・`auth-secret-ref`。鍵の値は書かない) と受動 `ospf-passive`、機器ごとの既定 `routing-config/ospf/passive-default`。ポートの保護に `loop-detection` (ループの検知。`interval-seconds`・`action`)。検証ツールに値の検査 |

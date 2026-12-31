@@ -299,7 +299,8 @@ submodule iida-network-model-l3 {
           presence "BFD runs on this interface.";
           description
             "Bidirectional Forwarding Detection on this interface. The routing
-             protocols that use it say so themselves (e.g. bgp/neighbor/bfd).
+             protocols that use it say so themselves (bgp/neighbor/bfd,
+             routing/ospf-bfd).
              A failure is detected in about the slower of the two ends'
              intervals times the multiplier.";
           leaf min-tx-ms {
@@ -382,6 +383,15 @@ submodule iida-network-model-l3 {
                preferred. Absent = the device default (derived from the
                bandwidth on most platforms). Write the same value on both ends
                of a link, or the two directions may take different paths.";
+          }
+          leaf ospf-bfd {
+            type boolean;
+            description
+              "true: OSPF uses BFD on this interface and drops the adjacency
+               as soon as BFD sees the path fail, instead of waiting for the
+               dead interval. Needs layer3-interface-config/bfd on the same
+               interface, and both on every router of the subnet. The
+               adjacency still comes up while BFD is down.";
           }
           container ospf-authentication {
             presence "OSPFv2 packets on this interface are authenticated.";

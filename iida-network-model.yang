@@ -20,6 +20,10 @@ module iida-network-model {
      iida-network-srv6, iida-network-address,
      iida-network-number.";
 
+  revision "2026-12-31" {
+    description "Add layer3-interface-config/routing/ospf-bfd (OSPF uses BFD
+                 on the interface). New node only.";
+  }
   revision "2026-12-30" {
     description "Add physical-layer/device/system-mtu-bytes, interface/mtu-bytes
                  and mirror-session (local port mirroring);
