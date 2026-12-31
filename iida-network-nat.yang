@@ -9,6 +9,9 @@ module iida-network-nat {
   import ietf-inet-types {
     prefix "inet";
   }
+  import iida-network-acl {
+    prefix "nacl";
+  }
 
   organization "IIDA Inc.";
   contact "takamitsu iida";
@@ -18,6 +21,11 @@ module iida-network-nat {
      dynamic PAT rules) under network-model and marks Layer 3 interfaces
      as NAT inside or outside.";
 
+  revision "2026-12-31" {
+    description "Add dynamic-rule/source-acl (which sources are translated),
+                 dynamic-rule/outside-interface (PAT to the address of an
+                 interface) and pool/prefix-length.";
+  }
   revision "2026-12-12" {
     description "Add nnm:design-note (why the element is the way it is;
                  documentation only).";
@@ -61,6 +69,16 @@ module iida-network-nat {
             mandatory true;
             description "Last usable public IP address in the pool.";
           }
+          leaf prefix-length {
+            type uint8 { range "1..128"; }
+            description
+              "Length of the network the pool addresses belong to. The start
+               and the end must be in the same network. Leave it out to let
+               the configuration generator choose the longest network in
+               which no pool address is the network or broadcast address.
+               Some platforms do not accept every length (Cisco IOS XE:
+               30 or shorter for IPv4).";
+          }
         }
 
         list static-entry {
@@ -93,6 +111,30 @@ module iida-network-nat {
               path "../../pool/name";
             }
             description "Address pool used as the translation source.";
+          }
+          leaf source-acl {
+            type leafref {
+              path "/nnm:network-model/nacl:acl/nacl:acl-set/nacl:name";
+            }
+            description
+              "IPv4 ACL that selects the traffic to translate: permit = is
+               translated, deny = is not. Only the match conditions are
+               used; the ACL does not filter traffic. Required to build a
+               configuration.";
+          }
+          leaf outside-interface {
+            when "not(../pool-name)";
+            type string {
+              pattern '[a-zA-Z0-9_./-]+';
+            }
+            description
+              "Translate to the address of this outside interface instead of
+               a pool (PAT; needs overload true). Use it when the only
+               public address is the one of the interface, or when that
+               address is assigned by DHCP.";
+          }
+          must "not(outside-interface) or overload = 'true'" {
+            error-message "outside-interface needs overload true";
           }
           leaf overload {
             type boolean;

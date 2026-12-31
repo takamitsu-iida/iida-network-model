@@ -13,6 +13,7 @@ Checks:
   - design-policy (iida-network-model-notes): theme, scope (the site / site type exists), choice, and
     'expect' words that belong to the theme
   - maintenance plans (iida-network-maintenance), when the file has 'maintenance-plans'
+  - nat (iida-network-nat): pools, static entries, dynamic rules (source ACL, pool or outside interface)
   - security (iida-network-security): zones, address / service objects and groups, ordered rules per device
   - evpn-vxlan (iida-network-evpn): VTEPs, BUM replication, L2 VNIs
   - address-plan (iida-network-address): address policies (block length, parts, usages or assign
@@ -947,6 +948,12 @@ class Validator:
                 name = _dict(l3if.get("acl-binding")).get(k)
                 if name is not None and name not in self.acl_names:
                     self.err(f"{p}.acl-binding.{k}: leafref to unknown acl-set {name!r}")
+            nd = l3if.get("nat-direction")                      # iida-network-nat: nat-direction (inside / outside)
+            if nd is not None and not isinstance(nd, dict):
+                self.err(f"{p}.nat-direction: must be a container with inside / outside (got {type(nd).__name__})")
+            for k, v in _dict(nd).items():
+                if k in ("inside", "outside"):
+                    self.chk_bool(v, f"{p}.nat-direction.{k}")
             for k in ("ingress-policy", "egress-policy"):   # iida-network-qos: qos-binding (leafref → policy-set/name)
                 name = _dict(l3if.get("qos-binding")).get(k)
                 if name is not None and name not in self.qos_names:
@@ -1412,6 +1419,69 @@ class Validator:
     ACL_TYPE     = {"ipv4", "ipv6", "mixed"}
     ACL_PROTOCOL = {"any", "ip", "tcp", "udp", "icmp", "icmpv6"}
     ACL_ACTION   = {"permit", "deny", "permit-log", "deny-log"}
+
+    def _validate_nat_instances(self, nat: dict, nm: dict) -> None:
+        """iida-network-nat: nat/nat-instance の pool・static-entry・dynamic-rule。"""
+        l3 = {(str(x.get("device-id")), str(x.get("interface-id")))
+              for x in _list(_dict(nm.get("layer3-layer")).get("layer3-interface-config"))}
+        seen: set = set()
+        for i, x in enumerate(_list(nat.get("nat-instance"))):
+            did = x.get("device-id")
+            p = f"nat.nat-instance[{did if did is not None else i}]"
+            if did is None:
+                self.err(f"{p}: missing key 'device-id'")
+                continue
+            if did in seen:
+                self.err(f"{p}: duplicate device-id")
+            seen.add(did)
+            self.chk_device_ref(did, f"{p}.device-id")
+            for name, key, need in (("pool", "name", ("start-address", "end-address")),
+                                    ("static-entry", "inside-address", ("outside-address",)), ("dynamic-rule", "id", ())):
+                keys: set = set()
+                for j, e in enumerate(_list(x.get(name))):
+                    ep = f"{p}.{name}[{e.get(key, j)}]"
+                    for k in (key, *need):
+                        if e.get(k) is None:
+                            self.err(f"{ep}: missing required key {k!r}")
+                        elif k.endswith("-address"):
+                            self.chk_ip_address(e[k], f"{ep}.{k}")
+                    if e.get(key) is not None and str(e[key]) in keys:
+                        self.err(f"{ep}: duplicate {key}")
+                    keys.add(str(e.get(key)))
+            pools = {str(e.get("name")) for e in _list(x.get("pool"))}
+            for e in _list(x.get("pool")):
+                ep = f"{p}.pool[{e.get('name')}]"
+                try:
+                    a, b = (ipaddress.ip_address(str(e.get(k))) for k in ("start-address", "end-address"))
+                except ValueError:
+                    continue
+                if a.version != b.version or a > b:
+                    self.err(f"{ep}: start-address must not be after end-address (same IP version)")
+                    continue
+                if e.get("prefix-length") is not None:
+                    self.chk_uint(e["prefix-length"], 1, a.max_prefixlen, f"{ep}.prefix-length")
+                    if isinstance(e["prefix-length"], int) and 1 <= e["prefix-length"] <= a.max_prefixlen \
+                            and b not in ipaddress.ip_network(f"{a}/{e['prefix-length']}", strict=False):
+                        self.err(f"{ep}.prefix-length: {a} and {b} are not in the same /{e['prefix-length']} network")
+            for r in _list(x.get("dynamic-rule")):
+                rp = f"{p}.dynamic-rule[{r.get('id')}]"
+                if r.get("id") is not None:
+                    self.chk_uint(r["id"], 0, 4294967295, f"{rp}.id")
+                if "overload" in r:
+                    self.chk_bool(r["overload"], f"{rp}.overload")
+                if r.get("pool-name") is not None and str(r["pool-name"]) not in pools:
+                    self.err(f"{rp}.pool-name: leafref to unknown pool {r['pool-name']!r}")
+                if r.get("source-acl") is not None and str(r["source-acl"]) not in self.acl_names:
+                    self.err(f"{rp}.source-acl: leafref to unknown acl-set {r['source-acl']!r}")
+                oif = r.get("outside-interface")
+                if oif is not None:
+                    self.chk_pattern(str(oif), RE_IF_ID, f"{rp}.outside-interface")
+                    if r.get("pool-name") is not None:
+                        self.err(f"{rp}: write pool-name or outside-interface, not both (when)")
+                    if r.get("overload") is not True:
+                        self.err(f"{rp}.outside-interface: needs overload: true (must)")
+                    if (str(did), str(oif)) not in l3:
+                        self.err(f"{rp}.outside-interface: {oif} is not in layer3-interface-config of {did}")
 
     def _validate_acl(self, acl: dict) -> None:
         """iida-network-acl: acl/acl-set と acl-entry。"""
@@ -3008,6 +3078,8 @@ class Validator:
         self.acl_names = {str(a.get("name")) for a in _list(_dict(nm.get("acl")).get("acl-set"))}
         if "acl" in nm:
             self._validate_acl(_dict(nm["acl"]))
+        if "nat" in nm:
+            self._validate_nat_instances(_dict(nm["nat"]), nm)
 
         self.qos_names = {str(x.get("name")) for x in _list(_dict(nm.get("qos")).get("policy-set"))}
         if "qos" in nm:
