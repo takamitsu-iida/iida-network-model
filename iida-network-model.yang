@@ -22,7 +22,10 @@ module iida-network-model {
 
   revision "2026-12-31" {
     description "Add layer3-interface-config/routing/ospf-bfd (OSPF uses BFD
-                 on the interface). New node only.";
+                 on the interface), layer3-layer/static-route/reachability
+                 (the route is used only while a target answers), allow-own-as
+                 on a BGP peer-group and neighbor, and
+                 sites/circuit/as-override. New nodes only.";
   }
   revision "2026-12-30" {
     description "Add physical-layer/device/system-mtu-bytes, interface/mtu-bytes

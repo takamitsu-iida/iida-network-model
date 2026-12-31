@@ -298,6 +298,8 @@ class Validator:
             self.chk_pattern(str(x["update-source"]), RE_IF_ID, f"{p}.update-source")
         if "ebgp-multihop" in x:
             self.chk_uint(x["ebgp-multihop"], 2, 255, f"{p}.ebgp-multihop")
+        if "allow-own-as" in x:
+            self.chk_uint(x["allow-own-as"], 1, 10, f"{p}.allow-own-as")
         ka, hold = x.get("keepalive-seconds"), x.get("hold-seconds")
         if (ka is None) != (hold is None):
             self.err(f"{p}: write both keepalive-seconds and hold-seconds")
@@ -309,6 +311,37 @@ class Validator:
                 self.err(f"{p}.hold-seconds: {hold} is not allowed (0 or 3..65535)")
             elif isinstance(ka, int) and isinstance(hold, int) and ka and hold and ka >= hold:
                 self.err(f"{p}: keepalive-seconds {ka} must be shorter than hold-seconds {hold}")
+
+    def chk_reachability(self, rt: dict, p: str) -> None:
+        """Monitor of a static route (static-route/reachability)."""
+        m = rt["reachability"]
+        if not isinstance(m, dict):
+            self.err(f"{p}: expected a container (target, source-interface-id, interval-seconds)")
+            return
+        self.chk_keys(m, {"target", "source-interface-id", "interval-seconds", "object-ids"}, p)
+        for k in ("target", "source-interface-id", "interval-seconds"):
+            if m.get(k) is None:
+                self.err(f"{p}.{k}: missing")
+        if m.get("target") is not None:
+            if ":" in str(m["target"]):
+                self.err(f"{p}.target: IPv4 only")
+            else:
+                self.chk_ip_address(str(m["target"]), f"{p}.target")
+        if m.get("source-interface-id") is not None:
+            self.chk_pattern(str(m["source-interface-id"]), RE_IF_ID, f"{p}.source-interface-id")
+        if m.get("interval-seconds") is not None:
+            self.chk_uint(m["interval-seconds"], 1, 604800, f"{p}.interval-seconds")
+        if rt.get("next-hop") == "blackhole":
+            self.err(f"{p}: a blackhole route has no reachability")
+        ids = m.get("object-ids")
+        if ids is not None:
+            if not isinstance(ids, dict):
+                self.err(f"{p}.object-ids: expected a container (ip-sla, track)")
+                return
+            self.chk_keys(ids, {"ip-sla", "track"}, f"{p}.object-ids")
+            for k, hi in (("ip-sla", 2147483647), ("track", 1000)):
+                if k in ids:
+                    self.chk_uint(ids[k], 1, hi, f"{p}.object-ids.{k}")
 
     def chk_ospf_interface(self, r: dict, p: str) -> None:
         """OSPF options of an interface (layer3-interface-config/routing)."""
@@ -1030,6 +1063,8 @@ class Validator:
                     self.err(f"{p}.sequence: {sq} is used twice on {rt.get('device-id')}")
                 else:
                     seen_seq.add((rt.get("device-id"), sq))
+            if "reachability" in rt:
+                self.chk_reachability(rt, f"{p}.reachability")
 
         # first-hop-redundancy
         seen_fhr: set[tuple] = set()
@@ -2611,6 +2646,8 @@ class Validator:
                 self.chk_uint(c["bandwidth-mbps"], 1, 4_294_967_295, f"{p}.bandwidth-mbps")
             if "mtu-bytes" in c:
                 self.chk_uint(c["mtu-bytes"], 576, 9216, f"{p}.mtu-bytes")
+            if "as-override" in c:
+                self.chk_bool(c["as-override"], f"{p}.as-override")
             if "network" in c:
                 self.chk_pattern(str(c["network"]), RE_NAME, f"{p}.network")
             eps = _list(c.get("endpoint"))
