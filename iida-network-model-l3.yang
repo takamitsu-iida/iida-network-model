@@ -421,6 +421,28 @@ submodule iida-network-model-l3 {
                 "Name of the key. The value is never written in the model.";
             }
           }
+          leaf ospfv3-area {
+            type string;
+            description
+              "Area of the device's OSPFv3 process (routing-config/ospfv3,
+               IPv6 unicast) this interface runs in. The interface needs an
+               IPv6 address. Independent of ospf-area (OSPFv2, IPv4).";
+          }
+          leaf ospfv3-passive {
+            type boolean;
+            description
+              "true = the IPv6 prefixes of this interface are advertised in
+               OSPFv3 but no neighbor is accepted on it. false = form
+               adjacencies. Absent = follows
+               routing-config/ospfv3/passive-default.";
+          }
+          leaf ospfv3-cost {
+            type uint16 { range "1..65535"; }
+            description
+              "OSPFv3 cost of sending a packet out of this interface. Absent =
+               the device default. Write the same value on both ends of a
+               link.";
+          }
           leaf isis-enabled {
             type boolean;
             default "false";
@@ -907,7 +929,7 @@ submodule iida-network-model-l3 {
 
         container ospf {
           presence "OSPF is enabled on this device.";
-          description "OSPFv2/v3 configuration for this device.";
+          description "OSPFv2 (IPv4) configuration for this device. OSPFv3 is ospfv3.";
           leaf process-id {
             type string;
             description "OSPF process identifier.";
@@ -949,6 +971,35 @@ submodule iida-network-model-l3 {
               }
               default "standard";
               description "Area type.";
+            }
+          }
+        }
+
+        container ospfv3 {
+          presence "OSPFv3 is enabled on this device for IPv6 unicast.";
+          description
+            "OSPFv3 (IPv6 unicast) configuration for this device. Interfaces
+             join it with layer3-interface-config/routing/ospfv3-area. The
+             router ID is routing-config/router-id (an IPv4-style number, also
+             on a device without any IPv4 address).";
+          leaf process-id {
+            type string;
+            description "OSPFv3 process identifier.";
+          }
+          leaf passive-default {
+            type boolean;
+            default "false";
+            description
+              "true = every OSPFv3 interface of this device is passive unless
+               its layer3-interface-config/routing/ospfv3-passive is false.";
+          }
+          list area {
+            key "area-id";
+            uses design-note;
+            description "OSPFv3 areas configured on this device (standard areas).";
+            leaf area-id {
+              type string;
+              description "Area identifier (e.g., '0.0.0.0', '1').";
             }
           }
         }

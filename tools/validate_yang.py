@@ -322,6 +322,13 @@ class Validator:
             self.chk_uint(r["ospf-cost"], 1, 65535, f"{p}.ospf-cost")
         if "ospf-bfd" in r:
             self.chk_bool(r["ospf-bfd"], f"{p}.ospf-bfd")
+        for k in ("ospfv3-passive", "ospfv3-cost"):
+            if k in r and r.get("ospfv3-area") is None:
+                self.err(f"{p}.{k}: needs ospfv3-area on the same interface")
+        if "ospfv3-passive" in r:
+            self.chk_bool(r["ospfv3-passive"], f"{p}.ospfv3-passive")
+        if "ospfv3-cost" in r:
+            self.chk_uint(r["ospfv3-cost"], 1, 65535, f"{p}.ospfv3-cost")
         if "ospf-authentication" in r:
             a, q = r["ospf-authentication"], f"{p}.ospf-authentication"
             if not isinstance(a, dict):
@@ -1182,6 +1189,19 @@ class Validator:
                         self.err(f"{ap}: missing required key 'area-id'")
                     if "area-type" in area:
                         self.chk_enum(area["area-type"], OSPF_AREA_T, f"{ap}.area-type")
+
+            if "ospfv3" in rc:
+                v3 = _dict(rc.get("ospfv3"))
+                if "passive-default" in v3:
+                    self.chk_bool(v3["passive-default"], f"{p}.ospfv3.passive-default")
+                seen_a: set[str] = set()
+                for j, area in enumerate(_list(v3.get("area"))):
+                    aid = _dict(area).get("area-id")
+                    if aid is None:
+                        self.err(f"{p}.ospfv3.area[{j}]: missing required key 'area-id'")
+                    elif str(aid) in seen_a:
+                        self.err(f"{p}.ospfv3.area[{j}]: duplicate area-id {aid!r}")
+                    seen_a.add(str(aid))
 
             if "isis" in rc:
                 isis = _dict(rc.get("isis"))

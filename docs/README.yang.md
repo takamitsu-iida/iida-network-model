@@ -75,7 +75,8 @@ network-model
 │   ├── route-policy[]             # 再利用可能ルートポリシー
 │   └── routing-config[]           # デバイス単位のダイナミックルーティング
 │       ├── bgp                    # ピアグループ / ネイバー / address-family
-│       ├── ospf                   # プロセス / エリア
+│       ├── ospf                   # OSPFv2 (IPv4) のプロセス / エリア
+│       ├── ospfv3                 # OSPFv3 (IPv6) のプロセス / エリア
 │       └── redistribution[]       # プロトコル間再配送
 │
 ├── management
@@ -305,6 +306,9 @@ module: iida-network-model
      |  |     |  +--rw type?              enumeration
      |  |     |  +--rw key-id             uint8
      |  |     |  +--rw auth-secret-ref    string
+     |  |     +--rw ospfv3-area?         string
+     |  |     +--rw ospfv3-passive?      boolean
+     |  |     +--rw ospfv3-cost?         uint16
      |  |     +--rw isis-enabled?        boolean
      |  |     +--rw isis-network-type?   enumeration
      |  |     +--rw isis-circuit-type?   enumeration
@@ -446,6 +450,12 @@ module: iida-network-model
      |  |  |     |  +--rw reference*    string
      |  |  |     +--rw area-id        string
      |  |  |     +--rw area-type?     enumeration
+     |  |  +--rw ospfv3!
+     |  |  |  +--rw process-id?   string
+     |  |  |  +--rw passive-default?   boolean
+     |  |  |  +--rw area* [area-id]
+     |  |  |     +--rw design-note!
+     |  |  |     +--rw area-id        string
      |  |  +--rw isis!
      |  |  |  +--rw tag?                string
      |  |  |  +--rw net                 isis-net
@@ -719,6 +729,8 @@ NTP・syslog・DNS・SNMP のトラップの送り先のサーバと、`manageme
 
 デバイス単位の BGP・OSPF・IS-IS 設定と再配送ポリシーを統合します。BGP では `peer-group` を定義して `neighbor` から参照することでテンプレート化でき、`import-policy`/`export-policy` は `route-policy` リストへの leafref です。L3VPN は `neighbor/address-family` の `vpnv4-unicast`/`vpnv6-unicast` と、VRF ごとのアドレスファミリー `bgp/vrf` で書きます。OSPF の口ごとの認証と受動は `layer3-interface-config/routing` の `ospf-authentication`・`ospf-passive` に書き、`ospf/passive-default: true` にすると、`ospf-passive: false` の口だけが隣接を作ります。セッションの認証 (`auth-secret-ref` = TCP MD5 の鍵の名前。値は書かない)・タイマー (`keepalive-seconds`・`hold-seconds`。両方書く)・BFD (`bfd: true`) は、ピアグループ (メンバー全部に効く) かネイバー (ネイバーの値が勝つ) に書きます。BFD を使う口には `layer3-interface-config/bfd` (送受信の間隔と回数。既定の値なら `bfd: {}`) も書きます。IS-IS は `isis` (NET 必須) に置き、参加するインタフェースは `layer3-interface-config/routing/isis-enabled` で指定します。SRv6 (独立モジュール `iida-network-srv6`) は `routing-config/srv6` に augment され、ロケーターと、IS-IS・BGP がそれぞれ使うロケーターを持ちます (例 `examples/sample_srv6_lab.yaml`)。
 
+OSPF は IPv4 と IPv6 で別のプロセスです。`ospf` は OSPFv2 (IPv4)、`ospfv3` は OSPFv3 (IPv6 ユニキャスト)。IPv6 の経路を OSPF で配るには、`routing-config` に `ospfv3` (`process-id`・`area[]`・任意の `passive-default`) と `router-id` (IPv4 のアドレスを 1 つも持たない機器でも要る) を書き、参加する口の `layer3-interface-config/routing` に `ospfv3-area` (任意で `ospfv3-passive`・`ospfv3-cost`) を書きます。参加する口には IPv6 のアドレスが要ります。
+
 ### `layer3-layer/vrf`
 
 VRF を定義します。ルートターゲット (`route-target-import`/`route-target-export`) とアドレスファミリーはネットワーク全体で 1 つ、ルート識別子 `rd` は VRF を置く機器 (`device[device-id]`) ごとに持ちます。インタフェースは `layer3-interface-config/vrf` で VRF に入れます。
@@ -842,6 +854,7 @@ layer2-layer:
 | リビジョン   | 主な変更内容                                                                                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-31   | `iida-network-nat` の `dynamic-rule` に `source-acl` (変換する送信元) と `outside-interface` (口のアドレスを使う PAT)、`pool` に `prefix-length`。検証ツールに `nat/nat-instance` の値と参照の検査。例 `examples/sample_nat_router.yaml` |
+| 2026-12-31   | OSPFv3 (IPv6 ユニキャスト): `routing-config/ospfv3` (`process-id`・`passive-default`・`area[]`) と、`layer3-interface-config/routing` の `ospfv3-area`・`ospfv3-passive`・`ospfv3-cost`。`routing-config/ospf` は OSPFv2 だけの意味にした。検証ツールに値の検査。例 `examples/sample_campus_ipv6.yaml` |
 | 2026-12-31   | `layer3-interface-config/routing` に `ospf-bfd` (OSPF がこの口で BFD を使う。間隔と回数は同じ口の `bfd`)。検証ツールに値の検査。例 `examples/sample_ipsec_backup.yaml` |
 | 2026-12-29   | `design-policy` (テーマと範囲ごとの方針: `choice`・`rationale`・`alternative`・`residual-risk`・`expect`・`reference`) を `network-model` の直下に追加。コンフィグの生成には使わない。検証ツールに `_validate_policies`。例 `examples/sample_campus_mst.yaml` |
 | 2026-12-30   | `physical-layer/device` に `system-mtu-bytes`・`interface/mtu-bytes`・`mirror-session`、`layer2-layer/multicast-snooping` (`mld-snooping`・`igmp-querier`)、`layer3-interface-config` に `routing/ospf-cost` (OSPF の口のコスト)・`encapsulation-vlan-id` (サブインタフェース)・`multicast` (`pim-sparse-mode`・`igmp-version`)、`layer3-layer/static-arp`、`routing-config` に `redistribution/address-family`・`ipv6-route-policy` (BGP への IPv6 の経路の再配布)・`ospf/max-metric`・`multicast/rendezvous-point`、`management/baseline/log-timestamps`、NTP・syslog・DNS・トラップの送り先のサーバと `server-group` に `via-out-of-band` (管理ポートの先)。検証ツールに値と参照の検査 |

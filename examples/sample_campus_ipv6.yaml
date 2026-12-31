@@ -1,0 +1,122 @@
+# IPv6 だけのキャンパスの見本 — L3 の口に IPv4 のアドレスを書かず、経路は OSPFv3 で交換する (Catalyst 9300・9200 と Catalyst 8000V)
+#
+#   web1 --- Gi3  rt1  Gi2 ====== Gi1/0/1  core1  Gi1/0/2 ====== Gi1/0/1  core2
+#                                          Vlan10 (営業)                  Vlan20 (開発)
+#                                          pc1 Gi1/0/11                   pc2 Gi1/0/11
+#   ====== は IPv6 だけのルーテッドの口で、OSPFv3 (エリア 0) の隣接を作る
+#   端末のいる口は受動にする。Catalyst 9200 はマニュアルに受動の手順が無いので、core2 には書いていない (書くと WARN model-unsupported)
+#   ルータ ID は IPv4 の形の 32 ビットの番号。機器に IPv4 のアドレスが無いので、必ず書く
+network-model:
+  physical-layer:
+    device:
+      - device-id: core1
+        device-type: switch
+        vendor: Cisco
+        model: C9300-24T
+        os-version: 26.1.1
+        role: core
+        loopback: 2001:db8:ff::1/128
+        interface:
+          - {interface-id: GigabitEthernet1/0/1, description: to rt1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/2, description: to core2, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/11, description: pc1, port-type: ethernet}
+          - {interface-id: Vlan10, description: LAN sales, port-type: other}
+          - {interface-id: Loopback0, port-type: other}
+      - device-id: core2
+        device-type: switch
+        vendor: Cisco
+        model: C9200-24T
+        os-version: 26.1.1
+        role: core
+        loopback: 2001:db8:ff::2/128
+        interface:
+          - {interface-id: GigabitEthernet1/0/1, description: to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet1/0/11, description: pc2, port-type: ethernet}
+          - {interface-id: Vlan20, description: LAN dev, port-type: other}
+          - {interface-id: Loopback0, port-type: other}
+      - device-id: rt1
+        device-type: router
+        vendor: Cisco
+        model: C8000V
+        os-version: 17.18.2
+        role: border
+        loopback: 2001:db8:ff::3/128
+        interface:
+          - {interface-id: GigabitEthernet2, description: to core1, port-type: ethernet}
+          - {interface-id: GigabitEthernet3, description: web, port-type: ethernet}
+          - {interface-id: Loopback0, port-type: other}
+      - {device-id: pc1, device-type: host, interface: [{interface-id: eth0, description: to core1, port-type: ethernet}]}
+      - {device-id: pc2, device-type: host, interface: [{interface-id: eth0, description: to core2, port-type: ethernet}]}
+      - {device-id: web1, device-type: host, interface: [{interface-id: eth0, description: to rt1, port-type: ethernet}]}
+    physical-connection:
+      - connection-id: rt1-core1
+        endpoint: [{device-id: rt1, interface-id: GigabitEthernet2}, {device-id: core1, interface-id: GigabitEthernet1/0/1}]
+      - connection-id: core1-core2
+        endpoint: [{device-id: core1, interface-id: GigabitEthernet1/0/2}, {device-id: core2, interface-id: GigabitEthernet1/0/1}]
+      - connection-id: pc1-core1
+        endpoint: [{device-id: pc1, interface-id: eth0}, {device-id: core1, interface-id: GigabitEthernet1/0/11}]
+      - connection-id: pc2-core2
+        endpoint: [{device-id: pc2, interface-id: eth0}, {device-id: core2, interface-id: GigabitEthernet1/0/11}]
+      - connection-id: web1-rt1
+        endpoint: [{device-id: web1, interface-id: eth0}, {device-id: rt1, interface-id: GigabitEthernet3}]
+
+  layer2-layer:
+    vlan:
+      - {vlan-id: 10, name: SALES}
+      - {vlan-id: 20, name: DEV}
+    layer2-interface-config:
+      - {device-id: core1, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: core1, interface-id: GigabitEthernet1/0/2, l2-mode: layer3}
+      - {device-id: core1, interface-id: GigabitEthernet1/0/11, l2-mode: access, access-vlan: 10}
+      - {device-id: core2, interface-id: GigabitEthernet1/0/1, l2-mode: layer3}
+      - {device-id: core2, interface-id: GigabitEthernet1/0/11, l2-mode: access, access-vlan: 20}
+
+  layer3-layer:
+    ip-subnet:
+      - {subnet-id: rt1-core1, prefix: "2001:db8:1::/64", description: rt1 - core1}
+      - {subnet-id: core1-core2, prefix: "2001:db8:2::/64", description: core1 - core2}
+      - {subnet-id: lan-sales, prefix: "2001:db8:10::/64", description: 営業の LAN, associated-vlan-id: 10}
+      - {subnet-id: lan-dev, prefix: "2001:db8:20::/64", description: 開発の LAN, associated-vlan-id: 20}
+      - {subnet-id: web, prefix: "2001:db8:30::/64", description: Web サーバ}
+    layer3-interface-config:
+      - device-id: core1
+        interface-id: GigabitEthernet1/0/1
+        addresses: [{ip-address: "2001:db8:1::1", prefix-length: 64, associated-subnet-id: rt1-core1}]
+        routing: {ospfv3-area: 0, ospfv3-passive: false}
+      - device-id: core1
+        interface-id: GigabitEthernet1/0/2
+        addresses: [{ip-address: "2001:db8:2::1", prefix-length: 64, associated-subnet-id: core1-core2}]
+        routing: {ospfv3-area: 0, ospfv3-passive: false}
+      - device-id: core1
+        interface-id: Vlan10
+        addresses: [{ip-address: "2001:db8:10::1", prefix-length: 64, associated-subnet-id: lan-sales}]
+        routing: {ospfv3-area: 0}
+      - {device-id: core1, interface-id: Loopback0, routing: {ospfv3-area: 0}}
+      - device-id: core2
+        interface-id: GigabitEthernet1/0/1
+        addresses: [{ip-address: "2001:db8:2::2", prefix-length: 64, associated-subnet-id: core1-core2}]
+        routing: {ospfv3-area: 0}
+      - device-id: core2
+        interface-id: Vlan20
+        addresses: [{ip-address: "2001:db8:20::1", prefix-length: 64, associated-subnet-id: lan-dev}]
+        routing: {ospfv3-area: 0}
+      - {device-id: core2, interface-id: Loopback0, routing: {ospfv3-area: 0}}
+      - device-id: rt1
+        interface-id: GigabitEthernet2
+        addresses: [{ip-address: "2001:db8:1::3", prefix-length: 64, associated-subnet-id: rt1-core1}]
+        routing: {ospfv3-area: 0, ospfv3-passive: false, ospfv3-cost: 10}
+      - device-id: rt1
+        interface-id: GigabitEthernet3
+        addresses: [{ip-address: "2001:db8:30::1", prefix-length: 64, associated-subnet-id: web}]
+        routing: {ospfv3-area: 0}
+      - {device-id: rt1, interface-id: Loopback0, routing: {ospfv3-area: 0}}
+    routing-config:
+      - device-id: core1
+        router-id: 10.255.0.1
+        ospfv3: {process-id: "1", passive-default: true, area: [{area-id: 0}]}
+      - device-id: core2
+        router-id: 10.255.0.2
+        ospfv3: {process-id: "1", area: [{area-id: 0}]}
+      - device-id: rt1
+        router-id: 10.255.0.3
+        ospfv3: {process-id: "1", passive-default: true, area: [{area-id: 0}]}
