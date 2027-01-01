@@ -93,6 +93,15 @@ submodule iida-network-model-l3 {
          between loopbacks). The other end writes that address as its
          neighbor.";
     }
+    leaf allow-own-as {
+      type uint8 { range "1..10"; }
+      description
+        "Accept routes from this eBGP neighbor even though this device's own
+         AS number is in the AS path, up to this many times. For a carrier
+         IP-VPN where all the sites use the same AS number and the carrier
+         does not replace it (see sites/circuit/as-override). Absent means
+         such routes are dropped (loop prevention).";
+    }
     leaf ebgp-multihop {
       type uint8 { range "2..255"; }
       description
@@ -635,6 +644,58 @@ submodule iida-network-model-l3 {
              (destination and next hop), so adding or removing other
              routes never renumbers this one. Must be unique per device.
              Ignored on platforms that do not number static routes.";
+        }
+        container reachability {
+          presence "The route is used only while the target answers.";
+          description
+            "Watches a target with ICMP echo and removes the route while it
+             does not answer. Needed when the line can fail beyond the next
+             hop (the interface stays up, so a plain static route never goes
+             away). Another route (a higher administrative-distance, or a
+             routing protocol) then takes over. Routes of one device with the
+             same values share one monitor. Write it on both ends: each end
+             only removes its own route.";
+          leaf target {
+            type inet:ipv4-address;
+            mandatory true;
+            description
+              "Address to watch: the far end of the main line, not the next
+               hop inside the carrier. If it is not on a connected subnet,
+               also write a static route to exactly this address (/32)
+               through the main line, without reachability, so that the
+               probe can never go through the backup path.";
+          }
+          leaf source-interface-id {
+            type string {
+              pattern '[a-zA-Z0-9_./-]+';
+            }
+            mandatory true;
+            description "Interface of the main line. Its address is the source of the probe.";
+          }
+          leaf interval-seconds {
+            type uint32 { range "1..604800"; }
+            units "seconds";
+            mandatory true;
+            description
+              "Interval between probes. A failure is noticed after about this
+               time plus the time-out of the platform (Cisco IOS XE: 5
+               seconds; the interval cannot be shorter than that).";
+          }
+          container object-ids {
+            description
+              "Numbers of the objects on the device. Leave it out: the
+               configuration generator numbers the monitors in the order of
+               the routes. Write it to keep the numbers of an existing
+               device, or to keep them when routes are added or removed.";
+            leaf ip-sla {
+              type uint32 { range "1..2147483647"; }
+              description "IP SLA operation number (Cisco IOS XE).";
+            }
+            leaf track {
+              type uint16 { range "1..1000"; }
+              description "Tracked object number (Cisco IOS XE).";
+            }
+          }
         }
       }
 

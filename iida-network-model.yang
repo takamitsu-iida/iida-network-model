@@ -24,7 +24,11 @@ module iida-network-model {
     description "Add layer3-interface-config/routing/ospf-bfd (OSPF uses BFD
                  on the interface). Add OSPFv3 for IPv6 unicast:
                  routing-config/ospfv3 and layer3-interface-config/routing/
-                 ospfv3-area, ospfv3-passive, ospfv3-cost. New nodes only.";
+                 ospfv3-area, ospfv3-passive, ospfv3-cost. Add
+                 layer3-layer/static-route/reachability
+                 (the route is used only while a target answers), allow-own-as
+                 on a BGP peer-group and neighbor, and
+                 sites/circuit/as-override. New nodes only.";
   }
   revision "2026-12-30" {
     description "Add physical-layer/device/system-mtu-bytes, interface/mtu-bytes
